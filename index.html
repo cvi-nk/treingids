@@ -79,6 +79,7 @@ li .name{display:flex;align-items:center;gap:8px}
 h2 .ico{vertical-align:middle;margin-right:8px}
 .arr{display:inline-flex;align-items:center;margin-right:10px;vertical-align:middle}
 .arr svg{width:34px;height:34px;fill:var(--accent);stroke:var(--head);stroke-width:1.2;stroke-linejoin:round;transition:transform .25s linear}
+.eta{margin-left:8px;font-weight:700;color:var(--head)}
 .arr b{font-weight:700;color:var(--head);font-size:1.1rem}
 #nowDir{display:flex;align-items:center;gap:14px;margin:0 0 12px;font-weight:700;color:var(--head);font-size:1.6rem}
 #nowDir svg{width:84px;height:84px;fill:var(--accent);stroke:var(--head);stroke-width:1;stroke-linejoin:round;transition:transform .25s linear;flex:none}
@@ -1014,14 +1015,29 @@ function fmtDist(m) {
   return Math.round(m / 1000) + " km";
 }
 
-// Geeft de sight die nu afgaat, of null: de dichtstbijzijnde nog niet gespeelde sight binnen zijn eigen activeringsafstand.
+// Voorwaarschuwing: bij rijden gaat een sight af op (snelheid x LEAD_S) meter, of op zijn eigen zichtafstand als die groter is.
+var LEAD_S = 35, LEAD_TUNNEL_S = 50, LEAD_MAX_M = 3000, MIN_SPEED = 2;
+function leadDist(s, speed) {
+  if (!(speed >= MIN_SPEED)) return 0;
+  return Math.min(speed * (s.cls === "tunnel" ? LEAD_TUNNEL_S : LEAD_S), LEAD_MAX_M);
+}
+// Hoek tussen rijrichting en richting naar het doel (0 = recht vooruit, 180 = recht achter).
+function isBehind(pos, c) {
+  if (!(pos.speed >= MIN_SPEED) || typeof pos.heading !== "number" || isNaN(pos.heading)) return false;
+  var b = bearing(pos.lat, pos.lon, c.lat, c.lon);
+  var rel = Math.abs(((b - pos.heading) % 360 + 540) % 360 - 180);   // 0 = recht vooruit, 180 = recht achter
+  return rel > 110;                                                   // meer dan 110 graden van de rijrichting af
+}
+// Geeft de sight die nu afgaat, of null: de dichtstbijzijnde nog niet gespeelde sight binnen zijn waarschuwingsafstand
+// (eigen afstand of snelheid x voorlooptijd, de grootste), en niet achter ons.
 function pickTrigger(list, played, pos, sc) {
   var best = null, bd = Infinity;
   list.forEach(function (s) {
     if (played[s.uid]) return;
     var c = coordsOf(s); if (!c) return;
     var d = dist(pos.lat, pos.lon, c.lat, c.lon);
-    if (d <= s.rad * sc && d < bd) { best = s; bd = d; }
+    var R = Math.max(s.rad, leadDist(s, pos.speed)) * sc;
+    if (d <= R && d < bd && !isBehind(pos, c)) { best = s; bd = d; }
   });
   return best;
 }
@@ -1134,6 +1150,17 @@ function setRot(svg, deg) {
   svg._rot = cur + (((deg - cur) % 360 + 540) % 360 - 180);
   svg.style.transform = "rotate(" + svg._rot.toFixed(0) + "deg)";
 }
+function fmtEta(sec) {
+  if (!isFinite(sec) || sec > 1200) return "";
+  if (sec < 5) return "nu";
+  if (sec < 60) return "over " + Math.round(sec / 5) * 5 + " s";
+  return "over " + Math.round(sec / 60) + " min";
+}
+// Tijd tot de sight, alleen bij rijden en als de sight niet achter ons ligt.
+function etaFor(pos, c, d) {
+  if (!(pos.speed >= MIN_SPEED) || isBehind(pos, c)) return "";
+  return fmtEta(d / pos.speed);
+}
 function updateArrows() {
   if (!state.pos) return;
   var hd = currentHeading();
@@ -1147,6 +1174,8 @@ function updateArrows() {
     var s = byUid[els[i].getAttribute("data-uid")]; var c = s && coordsOf(s); if (!c) continue;
     var a = arrowFor(bearing(state.pos.lat, state.pos.lon, c.lat, c.lon), hd);
     setRot(els[i].querySelector("svg"), a.rot);
+    var et = els[i].parentNode.querySelector(".eta");
+    if (et) et.textContent = etaFor(state.pos, c, dist(state.pos.lat, state.pos.lon, c.lat, c.lon));
   }
   var nd = $("nowDir");
   if (nd && state.current) {
@@ -1157,7 +1186,8 @@ function updateArrows() {
       if (!nd.firstChild) nd.innerHTML = ARROW_SVG + "<div class='dist'></div>";
       nd.hidden = false;
       setRot(nd.querySelector("svg"), a2.rot);
-      nd.querySelector(".dist").textContent = fmtDist(d);
+      var e2 = etaFor(state.pos, cc, d);
+      nd.querySelector(".dist").textContent = fmtDist(d) + (e2 ? " · " + e2 : "");
     } else nd.hidden = true;
   }
 }
@@ -1211,7 +1241,10 @@ function rowFor(s, metaText, withCoords) {
   nm.appendChild(iconEl(s.cls));
   var nt = document.createElement("span"); nt.textContent = s.name; nm.appendChild(nt);
   var meta = document.createElement("div"); meta.className = "meta"; meta.appendChild(document.createTextNode(metaText + (hasOverride(s) ? " · eigen punt" : "")));
-  if (c && state.pos) { meta.insertBefore(arrowEl(s), meta.firstChild); }
+  if (c && state.pos) {
+    meta.insertBefore(arrowEl(s), meta.firstChild);
+    var et = document.createElement("span"); et.className = "eta"; meta.appendChild(et);
+  }
   left.appendChild(nm); left.appendChild(meta);
   var pill = document.createElement("span");
   pill.className = "pill" + (isDone ? " ok" : "");
@@ -1232,7 +1265,7 @@ function render() {
     list = nearby(ALL, state.pos, state.maxKm);
     list.forEach(function (n) { ul.appendChild(rowFor(n.s, fmtDist(n.d))); });
     $("countTxt").textContent = "(" + list.length + " binnen " + state.maxKm + " km)";
-    $("routeNote").textContent = list.length ? "Gesorteerd van dichtbij naar ver. Wat binnen zijn eigen afstand komt, gaat vanzelf af."
+    $("routeNote").textContent = list.length ? "Gesorteerd van dichtbij naar ver. Wat binnen zijn waarschuwingsafstand komt, gaat vanzelf af. Bij hogere snelheid eerder (ongeveer 35 seconden vooraf)."
                                               : "Geen sights binnen " + state.maxKm + " km. Kies een grotere afstand.";
   } else if (state.showAll) {
     ALL.filter(function (s) { return coordsOf(s); }).sort(function (a, b) { return a.name.localeCompare(b.name, "nl"); })
@@ -1382,7 +1415,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 updateAppRow();
 
 // Voor tests
-window.__tg = { countryOf: countryOf, dist: dist, pickTrigger: pickTrigger, nearby: nearby, ALL: ALL, state: state, ROUTES: ROUTES, onPosition: onPosition, bearing: bearing, relLabel: relLabel, arrowFor: arrowFor, currentHeading: currentHeading, onOrient: onOrient, updateArrows: updateArrows };
+window.__tg = { countryOf: countryOf, dist: dist, pickTrigger: pickTrigger, nearby: nearby, ALL: ALL, state: state, ROUTES: ROUTES, onPosition: onPosition, isBehind: isBehind, leadDist: leadDist, etaFor: etaFor, fmtEta: fmtEta, bearing: bearing, relLabel: relLabel, arrowFor: arrowFor, currentHeading: currentHeading, onOrient: onOrient, updateArrows: updateArrows };
 </script>
 </body>
 </html>
