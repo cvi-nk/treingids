@@ -147,8 +147,16 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 </details>
 
 <details>
-  <summary>Instellingen en test</summary>
+  <summary>Instellingen en test <span id="verBadge" class="pill warn" hidden>update beschikbaar</span></summary>
   <div style="display:grid;gap:12px;margin-top:10px">
+    <div><strong>Versie van de app</strong>
+      <p class="muted" style="margin:4px 0 2px">Geladen: <b id="verLoaded"></b></p>
+      <p class="muted" style="margin:0 0 8px">Nieuwste op de server: <b id="verServer">nog niet gecontroleerd</b></p>
+      <div class="row">
+        <button id="verCheckBtn" class="small">Controleer op update</button>
+        <button id="verUpdateBtn" class="small">Update nu laden</button>
+      </div>
+      <p id="verMsg" class="muted" style="margin:6px 0 0"></p></div>
     <div><label for="scale">Activeringsafstand: <span id="scaleVal">1,0</span>× de standaardafstand</label>
       <input id="scale" type="range" min="0.5" max="3" step="0.1" value="1"></div>
     <div><label for="rate">Spreeksnelheid: <span id="rateVal">1,0</span></label>
@@ -1414,8 +1422,61 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 updateAppRow();
 
+
+/* ---------- Versie en updates ---------- */
+var APP_VERSION = "2026-12-19 23:30";
+function fetchServerVersion() {
+  if (typeof fetch !== "function") return Promise.reject(new Error("geen fetch"));
+  return fetch("index.html?_=" + Date.now(), { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error("status " + r.status);
+    return r.text();
+  }).then(function (t) {
+    var m = t.match(/^var APP_VERSION = "([^"]+)"/m);
+    if (!m) throw new Error("geen versie gevonden");
+    return m[1];
+  });
+}
+function checkVersion(manual) {
+  var msg = $("verMsg");
+  if (manual) msg.textContent = "Bezig met controleren...";
+  return fetchServerVersion().then(function (v) {
+    $("verServer").textContent = v;
+    var newer = v !== APP_VERSION;
+    $("verBadge").hidden = !newer;
+    $("verUpdateBtn").textContent = newer ? "Update nu laden (nieuw!)" : "Update nu laden";
+    msg.textContent = newer ? "Er is een nieuwere versie. Druk op Update nu laden." : "Je hebt de nieuwste versie.";
+    return v;
+  }, function (e) {
+    $("verServer").textContent = "onbekend";
+    msg.textContent = "Geen verbinding met de server, controleren lukt nu niet.";
+    return null;
+  });
+}
+// Forceert het laden van de nieuwste versie: eerst controleren dat de server bereikbaar is
+// (zodat een update zonder verbinding de offline kopie niet wist), dan caches en service worker wissen en herladen.
+function forceUpdate() {
+  var msg = $("verMsg");
+  msg.textContent = "Bezig met updaten...";
+  return fetchServerVersion().then(function (v) {
+    var jobs = [];
+    try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+    try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+    return Promise.all(jobs).then(function () {
+      msg.textContent = "Versie " + v + " wordt geladen...";
+      setTimeout(function () { location.replace(location.pathname + "?v=" + Date.now()); }, 300);
+    });
+  }, function () {
+    msg.textContent = "Geen verbinding met de server. De app blijft zoals hij is, probeer het opnieuw als je internet hebt.";
+  });
+}
+$("verLoaded").textContent = APP_VERSION;
+$("verCheckBtn").addEventListener("click", function () { checkVersion(true); });
+$("verUpdateBtn").addEventListener("click", forceUpdate);
+if (/[?&]v=/.test(location.search)) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+if (location.protocol === "https:" && navigator.onLine !== false) { setTimeout(function () { checkVersion(false); }, 1500); }
+
 // Voor tests
-window.__tg = { countryOf: countryOf, dist: dist, pickTrigger: pickTrigger, nearby: nearby, ALL: ALL, state: state, ROUTES: ROUTES, onPosition: onPosition, isBehind: isBehind, leadDist: leadDist, etaFor: etaFor, fmtEta: fmtEta, bearing: bearing, relLabel: relLabel, arrowFor: arrowFor, currentHeading: currentHeading, onOrient: onOrient, updateArrows: updateArrows };
+window.__tg = { countryOf: countryOf, dist: dist, pickTrigger: pickTrigger, nearby: nearby, ALL: ALL, state: state, ROUTES: ROUTES, onPosition: onPosition, APP_VERSION: APP_VERSION, checkVersion: checkVersion, forceUpdate: forceUpdate, isBehind: isBehind, leadDist: leadDist, etaFor: etaFor, fmtEta: fmtEta, bearing: bearing, relLabel: relLabel, arrowFor: arrowFor, currentHeading: currentHeading, onOrient: onOrient, updateArrows: updateArrows };
 </script>
 </body>
 </html>
