@@ -3,39 +3,71 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f36c21" id="themeMeta">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Treingids">
 <title>Treingids</title>
 <style>
-/* Plan: nachtblauw achtergrond voor de treinreis, een warme seinlamp-oranje als accent, groen voor gespeeld. Eén kolom, grote knoppen voor gebruik in een rijdende trein. */
-:root{
-  --bg:#0f1720; --panel:#17222e; --line:#2a3a4a; --text:#e8eef4; --muted:#93a4b5;
-  --accent:#ffb347; --accent-ink:#1b1204; --ok:#6fd08c; --warn:#ff7b6b;
-  color-scheme:dark;
+/* Plan: lichte, vrolijke look. De kleuren volgen het land waar je rijdt (vlagkleuren, voor Nederland met oranje). Eén kolom, grote ronde knoppen voor gebruik in een rijdende trein. */
+:root,html[data-country="nl"]{
+  --bg:#fff4e6; --panel:#ffffff; --line:#f4d9bb; --btn:#ffe3c7; --text:#1f2a44; --muted:#58637d;
+  --accent:#f36c21; --accent-ink:#2a1100; --head:#21468b; --ok:#16703a; --okbg:#dcf5e4; --warn:#b3261e; --warnbg:#fde3df;
+  --stripe:linear-gradient(90deg,#ae1c28 0 25%,#fff 25% 50%,#21468b 50% 75%,#f36c21 75%);
+  --flag:linear-gradient(#ae1c28 33.3%,#fff 33.3% 66.6%,#21468b 66.6%);
+  color-scheme:light;
+}
+html[data-country="de"]{
+  --bg:#fff8dc; --panel:#ffffff; --line:#f0e0a0; --btn:#ffeea0; --text:#1a1a1a; --muted:#565656;
+  --accent:#ffce00; --accent-ink:#1a1a1a; --head:#c00000; --ok:#16703a; --okbg:#dcf5e4; --warn:#b00000; --warnbg:#fde3df;
+  --stripe:linear-gradient(90deg,#000 0 33.3%,#dd0000 33.3% 66.6%,#ffce00 66.6%);
+  --flag:linear-gradient(#000 33.3%,#dd0000 33.3% 66.6%,#ffce00 66.6%);
+}
+html[data-country="ch"]{
+  --bg:#fff1ee; --panel:#ffffff; --line:#f6cdc6; --btn:#ffdad5; --text:#2b1614; --muted:#6a4d49;
+  --accent:#d52b1e; --accent-ink:#ffffff; --head:#c4210f; --ok:#16703a; --okbg:#dcf5e4; --warn:#b3261e; --warnbg:#fde3df;
+  --stripe:linear-gradient(90deg,#d52b1e 0 35%,#fff 35% 65%,#d52b1e 65%);
+  --flag:linear-gradient(#fff,#fff) center/62% 18% no-repeat,linear-gradient(#fff,#fff) center/18% 62% no-repeat,#d52b1e;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-body{padding:16px;max-width:640px;margin:0 auto}
-h1{font-size:1.4rem;margin:0 0 12px}
-h2{font-size:1rem;margin:0 0 8px}
-section,details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:background-color .6s,color .6s}
+body{padding:0 16px 24px;max-width:640px;margin:0 auto}
+.stripe{height:10px;background:var(--stripe);margin:0 -16px 14px;border-radius:0 0 10px 10px}
+h1{font-size:1.6rem;margin:0 0 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--head)}
+.badge{display:inline-flex;align-items:center;gap:7px;font-size:.85rem;font-weight:600;color:var(--text);background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:3px 12px 3px 6px}
+.flag{width:26px;height:18px;border-radius:5px;background:var(--flag);box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+h2{font-size:1.05rem;margin:0 0 8px;color:var(--head)}
+section,details{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:14px;margin:0 0 14px;box-shadow:0 4px 14px rgba(0,0,0,.06);transition:border-color .6s}
+summary{cursor:pointer;font-weight:600;color:var(--head)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row>*{min-width:0}
-label{color:var(--muted);font-size:.85rem;display:block;margin-bottom:4px}
+label{color:var(--muted);font-size:.85rem;display:block;margin-bottom:4px;font-weight:600}
 select,input[type=range],textarea{width:100%}
-select,textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
-button{font:inherit;color:var(--text);background:var(--line);border:0;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
-button.primary{background:var(--accent);color:var(--accent-ink);font-weight:600}
-button.small{min-height:36px;padding:6px 10px;font-size:.85rem}
-button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;background:var(--line);color:var(--muted)}
-.pill.ok{background:#1e3a2a;color:var(--ok)}
-.pill.warn{background:#3d1f1b;color:var(--warn)}
+input[type=range]{accent-color:var(--accent)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+select,textarea{background:#fff;color:var(--text);border:2px solid var(--line);border-radius:12px;padding:9px;font:inherit}
+button{font:inherit;font-weight:600;color:var(--text);background:var(--btn);border:0;border-radius:999px;padding:10px 18px;min-height:46px;cursor:pointer;transition:transform .12s,filter .12s}
+button:hover:not(:disabled){filter:brightness(.97);transform:translateY(-1px)}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--accent);color:var(--accent-ink);box-shadow:0 3px 0 rgba(0,0,0,.18)}
+button.small{min-height:38px;padding:6px 14px;font-size:.85rem}
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--head);outline-offset:2px}
+.pill{display:inline-block;align-self:start;justify-self:end;white-space:nowrap;border-radius:999px;padding:3px 12px;font-size:.8rem;font-weight:600;background:var(--btn);color:var(--muted)}
+.pill.ok{background:var(--okbg);color:var(--ok)}
+.pill.warn{background:var(--warnbg);color:var(--warn)}
 .muted{color:var(--muted)}
-#now h2{color:var(--accent)}
-#nowText{font-size:1.15rem;margin:0 0 10px}
+#now{border-color:var(--accent)}
+#nowText{font-size:1.15rem;margin:0 0 12px}
+#now.pop{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(.97)}60%{transform:scale(1.015)}100%{transform:scale(1)}}
 ul{list-style:none;margin:0;padding:0}
-li.sight{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:10px 0;border-top:1px solid var(--line)}
+li.sight{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:11px 0;border-top:2px dotted var(--line)}
 li.sight:first-child{border-top:0}
-li .name{font-weight:600}
+li .name{font-weight:700}
 li .meta{color:var(--muted);font-size:.85rem}
 li .btns{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 li.done .name{color:var(--ok)}
@@ -47,7 +79,15 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 </style>
 </head>
 <body>
-<h1>Treingids</h1>
+<div class="stripe"></div>
+<h1>Treingids 🚂 <span class="badge" aria-live="polite"><span class="flag"></span><span id="badgeTxt">Nederland</span></span></h1>
+<section id="appRow" hidden>
+  <div class="row">
+    <button id="installBtn" class="small primary" hidden>Installeer als app</button>
+    <button id="fsBtn" class="small" hidden>Volledig scherm</button>
+  </div>
+</section>
+
 <section id="httpsWarn" hidden style="border-color:var(--warn)">
   <strong style="color:var(--warn)">Locatie werkt hier niet.</strong>
   <p style="margin:6px 0 0">Je opende deze pagina als lokaal bestand. Chrome blokkeert dan de GPS. Zet het bestand op een https-adres (bijvoorbeeld je Oddgamez-site) en open het daar. Spraak en "Simuleer aankomst" werken wel.</p>
@@ -55,8 +95,8 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 
 <section>
   <div class="row">
-    <div style="flex:2 1 180px"><label for="routeSel">Route</label><select id="routeSel"></select></div>
-    <div style="flex:1 1 130px"><label for="modeSel">Activering</label>
+    <div style="flex:1 1 100%"><label for="routeSel">Route</label><select id="routeSel"></select></div>
+    <div style="flex:1 1 100%"><label for="modeSel">Activering</label>
       <select id="modeSel"><option value="vrij">Vrij (alles in de buurt)</option><option value="route">Volgorde (volgende vier)</option></select></div>
   </div>
   <label id="revWrap" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="revChk" type="checkbox"> Omgekeerde richting (terugreis)</label>
@@ -94,6 +134,8 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
       <input id="scale" type="range" min="0.5" max="3" step="0.1" value="1"></div>
     <div><label for="rate">Spreeksnelheid: <span id="rateVal">1,0</span></label>
       <input id="rate" type="range" min="0.7" max="1.4" step="0.05" value="1"></div>
+    <div><label for="themeSel">Kleuren</label>
+      <select id="themeSel"><option value="auto">Automatisch (land waar je rijdt)</option><option value="nl">Nederland</option><option value="de">Duitsland</option><option value="ch">Zwitserland</option></select></div>
     <div><label for="voiceSel">Stem</label><select id="voiceSel"></select>
       <p id="voiceNote" class="muted" style="margin:6px 0 0"></p></div>
     <div class="row">
@@ -116,6 +158,8 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 
 <script>
 "use strict";
+
+function $(id) { return document.getElementById(id); }
 
 /* ---------- Gegevens ---------- */
 var ROUTES = {
@@ -650,6 +694,38 @@ var ROUTES = {
   }
 };
 
+/* ---------- Kleuren per land ---------- */
+var THEMES = { nl: { name: "Nederland", color: "#f36c21" }, de: { name: "Duitsland", color: "#ffce00" }, ch: { name: "Zwitserland", color: "#d52b1e" } };
+// Grove omtrekken (lon, lat), genoeg om het land te herkennen. Buiten NL en CH telt een ruime Duitsland-doos.
+var POLY_CH = [[5.96,46.13],[6.2,46.4],[6.4,46.75],[6.95,47.3],[7.0,47.5],[7.55,47.6],[8.2,47.6],[8.6,47.8],[9.0,47.68],[9.55,47.55],[9.6,47.3],[9.5,47.05],[10.1,46.85],[10.5,46.85],[10.45,46.55],[10.2,46.3],[10.1,46.2],[9.05,45.83],[8.9,45.83],[8.7,46.0],[8.45,46.25],[8.1,46.2],[7.9,45.95],[7.15,45.85],[6.85,46.0],[6.75,46.35],[6.3,46.3]];
+var POLY_NL = [[3.35,51.35],[4.4,51.42],[5.0,51.4],[5.2,51.3],[5.75,50.75],[5.95,50.8],[6.05,51.0],[6.15,51.2],[6.2,51.4],[5.95,51.75],[6.8,52.05],[7.05,52.25],[7.2,52.5],[7.05,52.65],[7.2,53.2],[7.25,53.55],[3.3,53.55]];
+function inPoly(lat, lon, poly) {
+  var inside = false;
+  for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if (((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function countryOf(lat, lon) {
+  if (inPoly(lat, lon, POLY_CH)) return "ch";
+  if (inPoly(lat, lon, POLY_NL)) return "nl";
+  if (lat > 47.2 && lat < 55.1 && lon > 5.8 && lon < 15.1) return "de";
+  return null;   // elders (bijv. Italië): kleur blijft zoals hij was
+}
+function setTheme(code) {
+  if (!THEMES[code]) return;
+  document.documentElement.setAttribute("data-country", code);
+  $("badgeTxt").textContent = THEMES[code].name;
+  $("themeMeta").setAttribute("content", THEMES[code].color);
+}
+function applyTheme() {
+  var m = $("themeSel").value;
+  if (m !== "auto") return setTheme(m);
+  if (state.country) return setTheme(state.country);
+  setTheme(state.routeId === "westzaan" ? "nl" : "ch");
+}
+
 /* ---------- Toestand ---------- */
 var state = {
   routeId: "westzaan",
@@ -658,12 +734,13 @@ var state = {
   rev: {},               // routeId -> true als omgekeerd
   overrides: {},         // routeId -> {sightId:{lat,lon}}
   pos: null,             // laatste GPS-meting
+  country: null,         // nl / de / ch volgens GPS
   watchId: null,
   wake: null,
   current: null          // laatst gespeelde sight
 };
 
-function $(id) { return document.getElementById(id); }
+
 function route() { return ROUTES[state.routeId]; }
 function pkey() { return state.routeId + (state.rev[state.routeId] ? ":r" : ""); }
 function playedSet() { var k = pkey(); if (!state.played[k]) state.played[k] = {}; return state.played[k]; }
@@ -758,6 +835,7 @@ function play(s, why) {
   $("nowTitle").textContent = s.name;
   $("nowText").textContent = s.text;
   $("nowText").classList.remove("muted");
+  var nw = $("now"); nw.classList.remove("pop"); void nw.offsetWidth; nw.classList.add("pop");
   speak(s.text);
   log((why || "Afgespeeld") + ": " + s.name);
   render();
@@ -824,6 +902,8 @@ function exportPoints() {
 /* ---------- GPS ---------- */
 function onPosition(p) {
   state.pos = { lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, speed: p.coords.speed };
+  var cc = countryOf(state.pos.lat, state.pos.lon);
+  if (cc) { state.country = cc; applyTheme(); }
   var acc = Math.round(state.pos.accuracy || 0);
   $("gpsPill").textContent = "GPS aan"; $("gpsPill").className = "pill ok";
   var info = "Nauwkeurigheid " + acc + " m";
@@ -899,11 +979,13 @@ function chooseRoute(id) {
   $("nowTitle").textContent = "Nog niets gespeeld";
   $("nowText").textContent = "Hier verschijnt de tekst van de sight die je passeert.";
   $("nowText").classList.add("muted");
+  applyTheme();
   render();
 }
 $("routeSel").addEventListener("change", function (e) { chooseRoute(e.target.value); });
 $("modeSel").addEventListener("change", function (e) { state.mode = e.target.value; });
 $("revChk").addEventListener("change", function (e) { state.rev[state.routeId] = e.target.checked; state.current = null; render(); });
+$("themeSel").addEventListener("change", applyTheme);
 $("startBtn").addEventListener("click", start);
 $("stopBtn").addEventListener("click", stop);
 $("againBtn").addEventListener("click", function () { if (state.current) speak(state.current.text); });
@@ -922,8 +1004,33 @@ fillRoutes();
 loadOverrides();
 chooseRoute("westzaan");
 
+/* ---------- App: installeren, volledig scherm, offline ---------- */
+var deferredInstall = null;
+function isApp() { return window.matchMedia && (window.matchMedia("(display-mode: fullscreen)").matches || window.matchMedia("(display-mode: standalone)").matches); }
+function updateAppRow() {
+  var canFs = !!document.documentElement.requestFullscreen && !isApp() && !document.fullscreenElement;
+  $("fsBtn").hidden = !canFs;
+  $("installBtn").hidden = !deferredInstall;
+  $("appRow").hidden = $("fsBtn").hidden && $("installBtn").hidden;
+}
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferredInstall = e; updateAppRow(); });
+window.addEventListener("appinstalled", function () { deferredInstall = null; updateAppRow(); log("App geïnstalleerd"); });
+$("installBtn").addEventListener("click", function () {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.then(function () { deferredInstall = null; updateAppRow(); });
+});
+$("fsBtn").addEventListener("click", function () {
+  try { document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch (e) {}
+});
+document.addEventListener("fullscreenchange", updateAppRow);
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
+updateAppRow();
+
 // Voor tests
-window.__tg = { dist: dist, pickTrigger: pickTrigger, state: state, ROUTES: ROUTES, onPosition: onPosition };
+window.__tg = { countryOf: countryOf, dist: dist, pickTrigger: pickTrigger, state: state, ROUTES: ROUTES, onPosition: onPosition };
 </script>
 </body>
 </html>
