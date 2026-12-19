@@ -60,16 +60,19 @@ button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visi
 .pill.ok{background:var(--okbg);color:var(--ok)}
 .pill.warn{background:var(--warnbg);color:var(--warn)}
 .muted{color:var(--muted)}
-#now{border-color:var(--accent)}
-#nowText{font-size:1.15rem;margin:0 0 12px}
-#now.pop{animation:pop .45s ease-out}
 @keyframes pop{0%{transform:scale(.97)}60%{transform:scale(1.015)}100%{transform:scale(1)}}
 ul{list-style:none;margin:0;padding:0}
 li.sight{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:11px 0;border-top:2px dotted var(--line)}
 li.sight:first-child{border-top:0}
 li .name{font-weight:700}
 li .meta{color:var(--muted);font-size:1.05rem;display:flex;flex-wrap:wrap;align-items:center}
-li .stext{grid-column:1/-1;background:#fff;border-radius:14px;padding:12px 14px;border:2px solid var(--accent)}
+li.open{background:#fff8ee;border-radius:16px;padding:14px;border:2px solid var(--accent);margin:8px 0}
+li.open .name{font-size:1.35rem}
+li.open .name .ico{width:40px;height:40px}
+li.open .meta{font-size:1.6rem;font-weight:700;color:var(--head)}
+li.open .arr svg{width:72px;height:72px}
+li.open .arr{margin-right:14px}
+li .stext{grid-column:1/-1;background:#fff;border-radius:14px;padding:12px 14px;border:2px solid var(--btn)}
 li .stext p{margin:0 0 10px;font-size:1.1rem}
 li .btns{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 li.done .name{color:var(--ok)}
@@ -83,9 +86,6 @@ h2 .ico{vertical-align:middle;margin-right:8px}
 .arr svg{width:34px;height:34px;fill:var(--accent);stroke:var(--head);stroke-width:1.2;stroke-linejoin:round;transition:transform .25s linear}
 .eta{margin-left:8px;font-weight:700;color:var(--head)}
 .arr b{font-weight:700;color:var(--head);font-size:1.1rem}
-#nowDir{display:flex;align-items:center;gap:14px;margin:0 0 12px;font-weight:700;color:var(--head);font-size:1.6rem}
-#nowDir svg{width:84px;height:84px;fill:var(--accent);stroke:var(--head);stroke-width:1;stroke-linejoin:round;transition:transform .25s linear;flex:none}
-#nowDir small{display:block;font-weight:600;color:var(--muted);font-size:1.1rem}
 .legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:10px}
 .legend div{display:flex;align-items:center;gap:8px}
 [hidden]{display:none!important}
@@ -126,19 +126,10 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
   <p id="gpsInfo" class="muted" style="margin:8px 0 0">Druk op Start gids en geef toestemming voor locatie. Houd het scherm aan.</p>
 </section>
 
-<section id="now">
-  <h2 id="nowTitle">Nog niets gespeeld</h2>
-  <div id="nowDir" hidden></div>
-  <p id="nowText" class="muted">Hier verschijnt de tekst van de sight die je passeert.</p>
-  <div class="row">
-    <button id="againBtn" class="small">Opnieuw voorlezen</button>
-    <button id="silenceBtn" class="small">Stil</button>
-    <button id="nextBtn" class="small">Vertel dichtstbijzijnde</button>
-  </div>
-</section>
 
 <section>
   <h2>In de buurt <span id="countTxt" class="muted" style="font-weight:400;font-size:.85rem"></span></h2>
+  <div class="row" style="margin-bottom:8px"><button id="nextBtn" class="small">Vertel dichtstbijzijnde</button><button id="silenceBtn" class="small">Stil</button></div>
   <ul id="list"></ul>
 </section>
 
@@ -1119,19 +1110,19 @@ function log(msg) {
   while (ul.children.length > 8) ul.removeChild(ul.lastChild);
 }
 
-function play(s, why, where) {
+function play(s, why) {
   playedSet()[s.uid] = true;
   state.current = s;
-  // Waar de tekst opent: in de rij waar je op Vertel drukte, of (automatisch / dichtstbijzijnde) in de kaart bovenaan.
-  state.textWhere = where || (state.rowNext ? "row" : "top");
-  $("nowTitle").textContent = ""; $("nowTitle").appendChild(iconEl(s.cls)); $("nowTitle").appendChild(document.createTextNode(s.name));
   state.textOpen = true;
-  $("nowText").textContent = s.text;
-  $("nowText").classList.remove("muted");
-  var nw = $("now"); nw.classList.remove("pop"); void nw.offsetWidth; nw.classList.add("pop");
+  // De lijst blijft op volgorde staan zolang een tekst openstaat, zodat de rij niet onder je vinger wegschuift.
+  state.frozen = state.pos ? nearby(ALL, state.pos, state.maxKm).map(function (n) { return n.s.uid; }) : null;
   speak(s.text);
   log((why || "Afgespeeld") + ": " + s.name);
   render();
+  if (why === "GPS" || why === "Dichtstbijzijnde") {
+    var el = document.querySelector("li.sight[data-uid=\"" + s.uid + "\"]");
+    try { if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+  }
 }
 
 function hasOverride(s) { return !!(state.overrides[s.routeId] && state.overrides[s.routeId][s.id]); }
@@ -1190,20 +1181,8 @@ function updateArrows() {
     var et = els[i].parentNode.querySelector(".eta");
     if (et) et.textContent = etaFor(state.pos, c, dist(state.pos.lat, state.pos.lon, c.lat, c.lon));
   }
-  var nd = $("nowDir");
-  if (nd && state.current) {
-    var cc = coordsOf(state.current);
-    if (cc) {
-      var d = dist(state.pos.lat, state.pos.lon, cc.lat, cc.lon);
-      var a2 = arrowFor(bearing(state.pos.lat, state.pos.lon, cc.lat, cc.lon), hd);
-      if (!nd.firstChild) nd.innerHTML = ARROW_SVG + "<div class='dist'></div>";
-      nd.hidden = false;
-      setRot(nd.querySelector("svg"), a2.rot);
-      var e2 = etaFor(state.pos, cc, d);
-      nd.querySelector(".dist").textContent = fmtDist(d) + (e2 ? " · " + e2 : "");
-    } else nd.hidden = true;
-  }
 }
+
 var lastArrow = 0;
 function updateArrowsSoon() { var n = Date.now(); if (n - lastArrow < 200) return; lastArrow = n; updateArrows(); }
 
@@ -1248,7 +1227,8 @@ function rowFor(s, metaText, withCoords) {
   var c = coordsOf(s);
   var li = document.createElement("li");
   var isDone = !!playedSet()[s.uid];
-  li.className = "sight" + (isDone ? " done" : "");
+  var isOpen = !!(state.current && state.current.uid === s.uid && state.textOpen);
+  li.className = "sight" + (isDone ? " done" : "") + (isOpen ? " open" : "");
   var left = document.createElement("div");
   var nm = document.createElement("div"); nm.className = "name";
   nm.appendChild(iconEl(s.cls));
@@ -1263,19 +1243,19 @@ function rowFor(s, metaText, withCoords) {
   pill.className = "pill" + (isDone ? " ok" : "");
   pill.textContent = isDone ? "gespeeld" : "wacht";
   var btns = document.createElement("div"); btns.className = "btns";
-  btns.appendChild(mkBtn("Vertel", function () { play(s, "Handmatig", "row"); }));
+  btns.appendChild(mkBtn("Vertel", function () { play(s, "Handmatig"); }));
   btns.appendChild(mkBtn("Zet hier", function () { setHere(s); }));
   if (c) btns.appendChild(mkBtn("Simuleer aankomst", function () { simulate(s); }));
   if (hasOverride(s)) btns.appendChild(mkBtn("Wis eigen punt", function () { delete state.overrides[s.routeId][s.id]; saveOverrides(); render(); }));
   li.setAttribute("data-uid", s.uid);
   li.appendChild(left); li.appendChild(pill); li.appendChild(btns);
-  if (state.current && state.current.uid === s.uid && state.textWhere === "row" && state.textOpen) {
+  if (isOpen) {
     var tb = document.createElement("div"); tb.className = "stext";
     var tp = document.createElement("p"); tp.textContent = s.text; tb.appendChild(tp);
     var tr = document.createElement("div"); tr.className = "row";
     tr.appendChild(mkBtn("Opnieuw voorlezen", function () { speak(s.text); }));
     tr.appendChild(mkBtn("Stil", silence));
-    tr.appendChild(mkBtn("Sluit", function () { silence(); state.textOpen = false; render(); }));
+    tr.appendChild(mkBtn("Sluit", function () { silence(); state.textOpen = false; state.frozen = null; render(); }));
     tb.appendChild(tr); li.appendChild(tb);
   }
   return li;
@@ -1286,9 +1266,24 @@ function render() {
   var list;
   if (state.pos) {
     list = nearby(ALL, state.pos, state.maxKm);
+    // De sight met open tekst blijft altijd zichtbaar, ook als hij buiten de gekozen afstand valt (grote waarschuwingsafstand).
+    var cur = state.current, cc = cur && state.textOpen ? coordsOf(cur) : null;
+    if (cc && !list.some(function (n) { return n.s.uid === cur.uid; })) {
+      var dd = dist(state.pos.lat, state.pos.lon, cc.lat, cc.lon);
+      list.push({ s: cur, d: dd, dir: compass(bearing(state.pos.lat, state.pos.lon, cc.lat, cc.lon)) });
+      list.sort(function (a, b) { return a.d - b.d; });
+    }
+    if (state.textOpen && state.frozen) {
+      var idx = {}; state.frozen.forEach(function (u, i) { idx[u] = i; });
+      list.sort(function (a, b) {
+        var ia = idx[a.s.uid] === undefined ? 1e9 : idx[a.s.uid], ib = idx[b.s.uid] === undefined ? 1e9 : idx[b.s.uid];
+        return ia !== ib ? ia - ib : a.d - b.d;
+      });
+    }
+    if (state.textOpen && state.current && !coordsOf(state.current)) ul.appendChild(rowFor(state.current, state.current.routeName));
     list.forEach(function (n) { ul.appendChild(rowFor(n.s, fmtDist(n.d))); });
     $("countTxt").textContent = "(" + list.length + " binnen " + state.maxKm + " km)";
-    $("routeNote").textContent = list.length ? "Gesorteerd van dichtbij naar ver. Wat binnen zijn waarschuwingsafstand komt, gaat vanzelf af. Bij hogere snelheid eerder (ongeveer 35 seconden vooraf)."
+    $("routeNote").textContent = list.length ? (state.textOpen ? "Zolang een tekst openstaat blijft de volgorde staan. Druk op Sluit om weer op afstand te sorteren." : "Gesorteerd van dichtbij naar ver. Wat binnen zijn waarschuwingsafstand komt, gaat vanzelf af. Bij hogere snelheid eerder (ongeveer 35 seconden vooraf).")
                                               : "Geen sights binnen " + state.maxKm + " km. Kies een grotere afstand.";
   } else if (state.showAll) {
     ALL.filter(function (s) { return coordsOf(s); }).sort(function (a, b) { return a.name.localeCompare(b.name, "nl"); })
@@ -1304,8 +1299,6 @@ function render() {
   var nc = $("noCoord"); nc.innerHTML = "";
   ALL.filter(function (s) { return !coordsOf(s); }).forEach(function (s) { nc.appendChild(rowFor(s, s.routeName)); });
   exportPoints();
-  var inRow = !!(state.current && document.querySelector("li.sight[data-uid=\"" + state.current.uid + "\"] .stext"));
-  $("nowText").hidden = state.textWhere === "row" && (!state.textOpen || inRow);
   updateArrows();
 }
 function mkBtn(label, fn) { var b = document.createElement("button"); b.className = "small"; b.type = "button"; b.textContent = label; b.addEventListener("click", fn); return b; }
@@ -1385,8 +1378,7 @@ document.addEventListener("visibilitychange", function () { if (document.visibil
 
 function simulate(s) {
   var c = coordsOf(s);
-  state.rowNext = true;
-  try { onPosition({ coords: { latitude: c.lat, longitude: c.lon, accuracy: 5, speed: 0 } }); } finally { state.rowNext = false; }
+  onPosition({ coords: { latitude: c.lat, longitude: c.lon, accuracy: 5, speed: 0 } });
   log("Simulatie: aangekomen bij " + s.name);
 }
 
@@ -1395,7 +1387,6 @@ $("kmSel").addEventListener("change", function (e) { state.maxKm = parseInt(e.ta
 $("themeSel").addEventListener("change", applyTheme);
 $("startBtn").addEventListener("click", start);
 $("stopBtn").addEventListener("click", stop);
-$("againBtn").addEventListener("click", function () { if (state.current) speak(state.current.text); });
 $("silenceBtn").addEventListener("click", silence);
 $("nextBtn").addEventListener("click", function () {
   var pool = state.pos ? nearby(ALL, state.pos, 1e6).map(function (n) { return n.s; }) : ALL;
@@ -1442,7 +1433,7 @@ updateAppRow();
 
 
 /* ---------- Versie en updates ---------- */
-var APP_VERSION = "2026-12-19 23:37";
+var APP_VERSION = "2026-12-19 23:42";
 function fetchServerVersion() {
   if (typeof fetch !== "function") return Promise.reject(new Error("geen fetch"));
   return fetch("index.html?_=" + Date.now(), { cache: "no-store" }).then(function (r) {
