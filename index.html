@@ -77,7 +77,7 @@ li.done .name{color:var(--ok)}
 .ico svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 li .name{display:flex;align-items:center;gap:8px}
 h2 .ico{vertical-align:middle;margin-right:8px}
-.arr{display:inline-flex;align-items:center;gap:7px;margin-right:8px;vertical-align:middle}
+.arr{display:inline-flex;align-items:center;margin-right:10px;vertical-align:middle}
 .arr svg{width:34px;height:34px;fill:var(--accent);stroke:var(--head);stroke-width:1.2;stroke-linejoin:round;transition:transform .25s linear}
 .arr b{font-weight:700;color:var(--head);font-size:1.1rem}
 #nowDir{display:flex;align-items:center;gap:14px;margin:0 0 12px;font-weight:700;color:var(--head);font-size:1.6rem}
@@ -1121,8 +1121,14 @@ function arrowFor(b, hd) {
 function arrowEl(s) {
   var sp = document.createElement("span"); sp.className = "arr";
   sp.setAttribute("data-uid", s.uid);
-  sp.innerHTML = ARROW_SVG + "<b></b>";
+  sp.innerHTML = ARROW_SVG;
   return sp;
+}
+// Draait via de kortste weg, zodat de pijl bij 359 -> 1 graden niet een hele ronde maakt.
+function setRot(svg, deg) {
+  var cur = svg._rot === undefined ? deg : svg._rot;
+  svg._rot = cur + (((deg - cur) % 360 + 540) % 360 - 180);
+  svg.style.transform = "rotate(" + svg._rot.toFixed(0) + "deg)";
 }
 function updateArrows() {
   if (!state.pos) return;
@@ -1136,8 +1142,7 @@ function updateArrows() {
   for (var i = 0; i < els.length; i++) {
     var s = byUid[els[i].getAttribute("data-uid")]; var c = s && coordsOf(s); if (!c) continue;
     var a = arrowFor(bearing(state.pos.lat, state.pos.lon, c.lat, c.lon), hd);
-    els[i].querySelector("svg").style.transform = "rotate(" + a.rot.toFixed(0) + "deg)";
-    els[i].querySelector("b").textContent = a.label;
+    setRot(els[i].querySelector("svg"), a.rot);
   }
   var nd = $("nowDir");
   if (nd && state.current) {
@@ -1145,11 +1150,10 @@ function updateArrows() {
     if (cc) {
       var d = dist(state.pos.lat, state.pos.lon, cc.lat, cc.lon);
       var a2 = arrowFor(bearing(state.pos.lat, state.pos.lon, cc.lat, cc.lon), hd);
-      if (!nd.firstChild) nd.innerHTML = ARROW_SVG + "<div><span class='lab'></span><small></small></div>";
+      if (!nd.firstChild) nd.innerHTML = ARROW_SVG + "<div class='dist'></div>";
       nd.hidden = false;
-      nd.querySelector("svg").style.transform = "rotate(" + a2.rot.toFixed(0) + "deg)";
-      nd.querySelector(".lab").textContent = a2.label;
-      nd.querySelector("small").textContent = fmtDist(d) + " · " + state.current.name;
+      setRot(nd.querySelector("svg"), a2.rot);
+      nd.querySelector(".dist").textContent = fmtDist(d);
     } else nd.hidden = true;
   }
 }
@@ -1222,7 +1226,7 @@ function render() {
   var list;
   if (state.pos) {
     list = nearby(ALL, state.pos, state.maxKm);
-    list.forEach(function (n) { ul.appendChild(rowFor(n.s, fmtDist(n.d) + " · richting " + n.dir)); });
+    list.forEach(function (n) { ul.appendChild(rowFor(n.s, fmtDist(n.d))); });
     $("countTxt").textContent = "(" + list.length + " binnen " + state.maxKm + " km)";
     $("routeNote").textContent = list.length ? "Gesorteerd van dichtbij naar ver. Wat binnen zijn eigen afstand komt, gaat vanzelf af."
                                               : "Geen sights binnen " + state.maxKm + " km. Kies een grotere afstand.";
