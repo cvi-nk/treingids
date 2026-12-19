@@ -104,7 +104,7 @@ h2 .ico{vertical-align:middle;margin-right:8px}
 
 <section id="httpsWarn" hidden style="border-color:var(--warn)">
   <strong style="color:var(--warn)">Locatie werkt hier niet.</strong>
-  <p style="margin:6px 0 0">Je opende deze pagina als lokaal bestand. Chrome blokkeert dan de GPS. Zet het bestand op een https-adres (bijvoorbeeld je Oddgamez-site) en open het daar. Spraak en "Simuleer aankomst" werken wel.</p>
+  <p style="margin:6px 0 0">Je opende deze pagina als lokaal bestand. Chrome blokkeert dan de GPS. Zet het bestand op een https-adres (bijvoorbeeld je Oddgamez-site) en open het daar. Spraak en de knop Vertel werken wel.</p>
 </section>
 
 <section>
@@ -1232,7 +1232,6 @@ function rowFor(s, metaText, withCoords) {
   pill.textContent = isDone ? "gespeeld" : "wacht";
   var btns = document.createElement("div"); btns.className = "btns";
   btns.appendChild(mkBtn("Vertel", function () { play(s, "Handmatig"); }));
-  if (c) btns.appendChild(mkBtn("Simuleer aankomst", function () { simulate(s); }));
   li.setAttribute("data-uid", s.uid);
   li.appendChild(left); li.appendChild(pill); li.appendChild(btns);
   if (isOpen) {
@@ -1341,12 +1340,6 @@ function requestWake() {
 }
 document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && state.watchId !== null) requestWake(); });
 
-function simulate(s) {
-  var c = coordsOf(s);
-  onPosition({ coords: { latitude: c.lat, longitude: c.lon, accuracy: 5, speed: 0 } });
-  log("Simulatie: aangekomen bij " + s.name);
-}
-
 /* ---------- Knoppen ---------- */
 $("kmSel").addEventListener("change", function (e) { state.maxKm = parseInt(e.target.value, 10) || 25; try { localStorage.setItem("treingids.km", String(state.maxKm)); } catch (x) {} render(); });
 $("themeSel").addEventListener("change", applyTheme);
@@ -1398,7 +1391,7 @@ updateAppRow();
 
 
 /* ---------- Versie en updates ---------- */
-var APP_VERSION = "2026-12-19 23:46";
+var APP_VERSION = "2026-12-19 23:49";
 function fetchServerVersion() {
   if (typeof fetch !== "function") return Promise.reject(new Error("geen fetch"));
   return fetch("index.html?_=" + Date.now(), { cache: "no-store" }).then(function (r) {
