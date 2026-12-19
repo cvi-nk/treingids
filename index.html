@@ -77,6 +77,12 @@ li.done .name{color:var(--ok)}
 .ico svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 li .name{display:flex;align-items:center;gap:8px}
 h2 .ico{vertical-align:middle;margin-right:8px}
+.arr{display:inline-flex;align-items:center;gap:5px;margin-right:6px;vertical-align:middle}
+.arr svg{width:20px;height:20px;fill:var(--accent);stroke:var(--head);stroke-width:1.2;stroke-linejoin:round;transition:transform .25s linear}
+.arr b{font-weight:700;color:var(--head);font-size:.8rem}
+#nowDir{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-weight:700;color:var(--head)}
+#nowDir svg{width:54px;height:54px;fill:var(--accent);stroke:var(--head);stroke-width:1;stroke-linejoin:round;transition:transform .25s linear;flex:none}
+#nowDir small{display:block;font-weight:400;color:var(--muted)}
 .legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:10px}
 .legend div{display:flex;align-items:center;gap:8px}
 [hidden]{display:none!important}
@@ -113,11 +119,13 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
     <button id="stopBtn" disabled>Stop</button>
     <span id="gpsPill" class="pill">GPS uit</span>
   </div>
+  <p id="hdgInfo" class="muted" style="margin:8px 0 0;font-size:.85rem"></p>
   <p id="gpsInfo" class="muted" style="margin:8px 0 0">Druk op Start gids en geef toestemming voor locatie. Houd het scherm aan.</p>
 </section>
 
 <section id="now">
   <h2 id="nowTitle">Nog niets gespeeld</h2>
+  <div id="nowDir" hidden></div>
   <p id="nowText" class="muted">Hier verschijnt de tekst van de sight die je passeert.</p>
   <div class="row">
     <button id="againBtn" class="small">Opnieuw voorlezen</button>
@@ -1095,6 +1103,96 @@ function play(s, why) {
 
 function hasOverride(s) { return !!(state.overrides[s.routeId] && state.overrides[s.routeId][s.id]); }
 
+/* ---------- Pijl richting sight ---------- */
+var ARROW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 21 L12 16.5 L4 21 Z"/></svg>';
+function relLabel(deg) { return ["voor", "rechts voor", "rechts", "rechts achter", "achter", "links achter", "links", "links voor"][Math.round(deg / 45) % 8]; }
+// Kiest de bron voor "waar kijk ik heen": GPS-koers bij rijden, anders kompas, anders niets (pijl wijst dan naar het noorden boven).
+function currentHeading() {
+  var p = state.pos;
+  if (p && typeof p.heading === "number" && !isNaN(p.heading) && typeof p.speed === "number" && p.speed >= 2) return { h: p.heading, src: "gps" };
+  if (typeof state.compassHdg === "number" && Date.now() - state.compassAt < 3000) return { h: state.compassHdg, src: "kompas" };
+  return null;
+}
+// Hoek van de pijl en label voor een doel. Zonder koers: noord boven, label = windrichting.
+function arrowFor(b, hd) {
+  if (hd) { var rel = (b - hd.h + 360) % 360; return { rot: rel, label: relLabel(rel) }; }
+  return { rot: b, label: compass(b) };
+}
+function arrowEl(s) {
+  var sp = document.createElement("span"); sp.className = "arr";
+  sp.setAttribute("data-uid", s.uid);
+  sp.innerHTML = ARROW_SVG + "<b></b>";
+  return sp;
+}
+function updateArrows() {
+  if (!state.pos) return;
+  var hd = currentHeading();
+  var info = $("hdgInfo");
+  if (info) info.textContent = hd ? (hd.src === "gps" ? "Pijl: ten opzichte van de rijrichting van de trein (GPS)." : "Pijl: ten opzichte van je telefoon (kompas).")
+                                  : "Pijl: noord is boven (nog geen rijrichting of kompas).";
+  var byUid = {};
+  ALL.forEach(function (s) { byUid[s.uid] = s; });
+  var els = document.querySelectorAll(".arr[data-uid]");
+  for (var i = 0; i < els.length; i++) {
+    var s = byUid[els[i].getAttribute("data-uid")]; var c = s && coordsOf(s); if (!c) continue;
+    var a = arrowFor(bearing(state.pos.lat, state.pos.lon, c.lat, c.lon), hd);
+    els[i].querySelector("svg").style.transform = "rotate(" + a.rot.toFixed(0) + "deg)";
+    els[i].querySelector("b").textContent = a.label;
+  }
+  var nd = $("nowDir");
+  if (nd && state.current) {
+    var cc = coordsOf(state.current);
+    if (cc) {
+      var d = dist(state.pos.lat, state.pos.lon, cc.lat, cc.lon);
+      var a2 = arrowFor(bearing(state.pos.lat, state.pos.lon, cc.lat, cc.lon), hd);
+      if (!nd.firstChild) nd.innerHTML = ARROW_SVG + "<div><span class='lab'></span><small></small></div>";
+      nd.hidden = false;
+      nd.querySelector("svg").style.transform = "rotate(" + a2.rot.toFixed(0) + "deg)";
+      nd.querySelector(".lab").textContent = a2.label;
+      nd.querySelector("small").textContent = fmtDist(d) + " · " + state.current.name;
+    } else nd.hidden = true;
+  }
+}
+var lastArrow = 0;
+function updateArrowsSoon() { var n = Date.now(); if (n - lastArrow < 200) return; lastArrow = n; updateArrows(); }
+
+// Kompas van de telefoon, gladgestreken (cirkelvormig laagdoorlaatfilter).
+function onOrient(e) {
+  var h = null;
+  if (typeof e.webkitCompassHeading === "number") h = e.webkitCompassHeading;
+  else if (e.absolute === true || e.type === "deviceorientationabsolute") {
+    if (typeof e.alpha !== "number") return;
+    var t = Math.PI / 180, a = e.alpha * t, b = (e.beta || 0) * t, g = (e.gamma || 0) * t;
+    var vx = -Math.cos(a) * Math.sin(g) - Math.sin(a) * Math.sin(b) * Math.cos(g);
+    var vy = -Math.sin(a) * Math.sin(g) + Math.cos(a) * Math.sin(b) * Math.cos(g);
+    h = (Math.atan2(vx, vy) / t + 360) % 360;
+  }
+  if (h === null) return;
+  var r = h * Math.PI / 180;
+  if (state.cs === undefined) { state.cs = Math.sin(r); state.cc = Math.cos(r); }
+  else { state.cs += 0.15 * (Math.sin(r) - state.cs); state.cc += 0.15 * (Math.cos(r) - state.cc); }
+  state.compassHdg = (Math.atan2(state.cs, state.cc) * 180 / Math.PI + 360) % 360;
+  state.compassAt = Date.now();
+  updateArrowsSoon();
+}
+function startCompass() {
+  if (state.compassOn) return; state.compassOn = true;
+  function attach() {
+    window.addEventListener("deviceorientationabsolute", onOrient, true);
+    window.addEventListener("deviceorientation", onOrient, true);
+  }
+  try {
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      DeviceOrientationEvent.requestPermission().then(function (r) { if (r === "granted") attach(); }, function () {});
+    } else attach();
+  } catch (e) {}
+}
+function stopCompass() {
+  window.removeEventListener("deviceorientationabsolute", onOrient, true);
+  window.removeEventListener("deviceorientation", onOrient, true);
+  state.compassOn = false;
+}
+
 function rowFor(s, metaText, withCoords) {
   var c = coordsOf(s);
   var li = document.createElement("li");
@@ -1104,7 +1202,8 @@ function rowFor(s, metaText, withCoords) {
   var nm = document.createElement("div"); nm.className = "name";
   nm.appendChild(iconEl(s.cls));
   var nt = document.createElement("span"); nt.textContent = s.name; nm.appendChild(nt);
-  var meta = document.createElement("div"); meta.className = "meta"; meta.textContent = metaText + (hasOverride(s) ? " · eigen punt" : "");
+  var meta = document.createElement("div"); meta.className = "meta"; meta.appendChild(document.createTextNode(metaText + (hasOverride(s) ? " · eigen punt" : "")));
+  if (c && state.pos) { meta.insertBefore(arrowEl(s), meta.firstChild); }
   left.appendChild(nm); left.appendChild(meta);
   var pill = document.createElement("span");
   pill.className = "pill" + (isDone ? " ok" : "");
@@ -1141,6 +1240,7 @@ function render() {
   var nc = $("noCoord"); nc.innerHTML = "";
   ALL.filter(function (s) { return !coordsOf(s); }).forEach(function (s) { nc.appendChild(rowFor(s, s.routeName)); });
   exportPoints();
+  updateArrows();
 }
 function mkBtn(label, fn) { var b = document.createElement("button"); b.className = "small"; b.type = "button"; b.textContent = label; b.addEventListener("click", fn); return b; }
 
@@ -1166,7 +1266,7 @@ function exportPoints() {
 
 /* ---------- GPS ---------- */
 function onPosition(p) {
-  state.pos = { lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, speed: p.coords.speed };
+  state.pos = { lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, speed: p.coords.speed, heading: p.coords.heading };
   var cc = countryOf(state.pos.lat, state.pos.lon);
   if (cc) { state.country = cc; applyTheme(); }
   var acc = Math.round(state.pos.accuracy || 0);
@@ -1197,6 +1297,7 @@ function start() {
   $("startBtn").disabled = true; $("stopBtn").disabled = false;
   $("gpsPill").textContent = "GPS zoekt"; $("gpsPill").className = "pill";
   requestWake();
+  startCompass();
   log("Gids gestart");
 }
 function stop() {
@@ -1205,6 +1306,7 @@ function stop() {
   $("startBtn").disabled = false; $("stopBtn").disabled = true;
   $("gpsPill").textContent = "GPS uit"; $("gpsPill").className = "pill";
   silence();
+  stopCompass();
   try { if (state.wake) { state.wake.release(); state.wake = null; } } catch (e) {}
   log("Gids gestopt");
 }
@@ -1272,7 +1374,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 updateAppRow();
 
 // Voor tests
-window.__tg = { countryOf: countryOf, dist: dist, pickTrigger: pickTrigger, nearby: nearby, ALL: ALL, state: state, ROUTES: ROUTES, onPosition: onPosition };
+window.__tg = { countryOf: countryOf, dist: dist, pickTrigger: pickTrigger, nearby: nearby, ALL: ALL, state: state, ROUTES: ROUTES, onPosition: onPosition, bearing: bearing, relLabel: relLabel, arrowFor: arrowFor, currentHeading: currentHeading, onOrient: onOrient, updateArrows: updateArrows };
 </script>
 </body>
 </html>
