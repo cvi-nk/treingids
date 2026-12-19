@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treingids</title>
+<style>
+/* Plan: nachtblauw achtergrond voor de treinreis, een warme seinlamp-oranje als accent, groen voor gespeeld. Eén kolom, grote knoppen voor gebruik in een rijdende trein. */
+:root{
+  --bg:#0f1720; --panel:#17222e; --line:#2a3a4a; --text:#e8eef4; --muted:#93a4b5;
+  --accent:#ffb347; --accent-ink:#1b1204; --ok:#6fd08c; --warn:#ff7b6b;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:16px;max-width:640px;margin:0 auto}
+h1{font-size:1.4rem;margin:0 0 12px}
+h2{font-size:1rem;margin:0 0 8px}
+section,details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{min-width:0}
+label{color:var(--muted);font-size:.85rem;display:block;margin-bottom:4px}
+select,input[type=range],textarea{width:100%}
+select,textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+button{font:inherit;color:var(--text);background:var(--line);border:0;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);font-weight:600}
+button.small{min-height:36px;padding:6px 10px;font-size:.85rem}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;background:var(--line);color:var(--muted)}
+.pill.ok{background:#1e3a2a;color:var(--ok)}
+.pill.warn{background:#3d1f1b;color:var(--warn)}
+.muted{color:var(--muted)}
+#now h2{color:var(--accent)}
+#nowText{font-size:1.15rem;margin:0 0 10px}
+ul{list-style:none;margin:0;padding:0}
+li.sight{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:10px 0;border-top:1px solid var(--line)}
+li.sight:first-child{border-top:0}
+li .name{font-weight:600}
+li .meta{color:var(--muted);font-size:.85rem}
+li .btns{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+li.done .name{color:var(--ok)}
+#log{font-size:.8rem;color:var(--muted);margin:0;padding-left:16px;list-style:disc}
+#log li{border:0;padding:0;display:list-item}
+textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1>Treingids</h1>
+<section id="httpsWarn" hidden style="border-color:var(--warn)">
+  <strong style="color:var(--warn)">Locatie werkt hier niet.</strong>
+  <p style="margin:6px 0 0">Je opende deze pagina als lokaal bestand. Chrome blokkeert dan de GPS. Zet het bestand op een https-adres (bijvoorbeeld je Oddgamez-site) en open het daar. Spraak en "Simuleer aankomst" werken wel.</p>
+</section>
+
+<section>
+  <div class="row">
+    <div style="flex:2 1 180px"><label for="routeSel">Route</label><select id="routeSel"></select></div>
+    <div style="flex:1 1 130px"><label for="modeSel">Activering</label>
+      <select id="modeSel"><option value="vrij">Vrij (alles in de buurt)</option><option value="route">Volgorde (volgende drie)</option></select></div>
+  </div>
+  <p id="routeNote" class="muted" style="margin:8px 0 0"></p>
+</section>
+
+<section>
+  <div class="row">
+    <button id="startBtn" class="primary">Start gids</button>
+    <button id="stopBtn" disabled>Stop</button>
+    <span id="gpsPill" class="pill">GPS uit</span>
+  </div>
+  <p id="gpsInfo" class="muted" style="margin:8px 0 0">Druk op Start gids en geef toestemming voor locatie. Houd het scherm aan.</p>
+</section>
+
+<section id="now">
+  <h2 id="nowTitle">Nog niets gespeeld</h2>
+  <p id="nowText" class="muted">Hier verschijnt de tekst van de sight die je passeert.</p>
+  <div class="row">
+    <button id="againBtn" class="small">Opnieuw voorlezen</button>
+    <button id="silenceBtn" class="small">Stil</button>
+    <button id="nextBtn" class="small">Speel volgende</button>
+  </div>
+</section>
+
+<section>
+  <h2>Sights</h2>
+  <ul id="list"></ul>
+</section>
+
+<details>
+  <summary>Instellingen en test</summary>
+  <div style="display:grid;gap:12px;margin-top:10px">
+    <div><label for="scale">Activeringsafstand: <span id="scaleVal">1,0</span>× de standaardafstand</label>
+      <input id="scale" type="range" min="0.5" max="3" step="0.1" value="1"></div>
+    <div><label for="rate">Spreeksnelheid: <span id="rateVal">1,0</span></label>
+      <input id="rate" type="range" min="0.7" max="1.4" step="0.05" value="1"></div>
+    <div><label for="voiceSel">Stem</label><select id="voiceSel"></select>
+      <p id="voiceNote" class="muted" style="margin:6px 0 0"></p></div>
+    <div class="row">
+      <button id="testBtn" class="small">Test spraak</button>
+      <button id="resetBtn" class="small">Alles opnieuw laten afgaan</button>
+    </div>
+  </div>
+</details>
+
+<details>
+  <summary>Eigen punten (voor afstellen)</summary>
+  <p class="muted">Sta je bij een sight, druk dan bij die sight op "Zet hier". De app onthoudt dat punt op deze telefoon. Hieronder staan de punten als tekst, om te bewaren of aan Claude te geven.</p>
+  <textarea id="exportBox" readonly aria-label="Eigen punten"></textarea>
+</details>
+
+<section>
+  <h2>Laatste meldingen</h2>
+  <ul id="log"></ul>
+</section>
+
+<script>
+"use strict";
+
+/* ---------- Gegevens ---------- */
+var ROUTES = {
+  westzaan: {
+    name: "Test Westzaan (molens en oude gebouwen)",
+    mode: "vrij",
+    radius: 80,
+    sights: [
+      { id: "schoolmeester", name: "Papiermolen De Schoolmeester", lat: 52.468611, lon: 4.788611,
+        text: "De Schoolmeester, aan het Guispad. Deze papiermolen uit 1692 is de enige overgebleven papierwindmolen ter wereld. Eerst maakte hij grijs papier. In 1877 kwam er een stoommachine in, waardoor de molen niet meer tegen brand te verzekeren was. Sinds 1977 wordt hij beheerd door vrijwilligers van de Zaansche Molen." },
+      { id: "grotekerk", name: "Grote Kerk, Kerkbuurt 37", lat: 52.464025, lon: 4.771293,
+        text: "De Grote Kerk aan de Kerkbuurt. De eerste steen werd gelegd in mei 1740 en de kerk werd op 16 juli 1741 ingewijd. Het is een kruiskerk met een rijke voorgevel. De oude gotische toren bleef eerst staan, maar stortte op 1 januari 1843 in, waarschijnlijk doordat het polderpeil was verlaagd." },
+      { id: "prinsenhof", name: "Pelmolen Het Prinsenhof", lat: null, lon: null,
+        text: "Pelmolen Het Prinsenhof uit 1722 staat midden in de weilanden aan het eind van het Relkepad. De molen pelt gerst tot parelgort. Toen hij werd gebouwd, gebruikte men wel al nagels, maar nog geen schroeven. Vanuit het dorp kom je er alleen via twee weilanden en een ophaalbrug." },
+      { id: "jongedirk", name: "Molen De Jonge Dirk", lat: null, lon: null,
+        text: "De Jonge Dirk begon als specerijenmolen in Zaandam, gebouwd door Heikebertus Schoe, die zelf geen molenaar was. Verkade was zijn grootste klant. In 1958 redde molendeskundige Jo Vooren de resten en bouwde ze in Westzaan weer op als papiermolen. Hij is alleen over het water te bereiken." },
+      { id: "westzanersluis", name: "Westzanersluis, Nauernasche Vaartdijk", lat: null, lon: null,
+        text: "De Westzanersluis aan de Nauernasche Vaartdijk is van steen en dateert uit 1722. Daarvoor lag hier waarschijnlijk een houten sluis uit 1633. In 1889 kwam er een ijzeren draaibrug voor voetgangers." },
+      { id: "watertoren", name: "Watertoren, Communicatieweg-Oost", lat: null, lon: null,
+        text: "De watertoren aan de Communicatieweg is uit 1885 en ontworpen door D. de Leeuw. In 1922 werd hij verhoogd met een tienhoekige betonnen top." },
+      { id: "allan382", name: "Allanstraat 382", lat: null, lon: null,
+        text: "Allanstraat 382 is gebouwd in 1744, nadat het huis dat hier stond in 1741 afbrandde. Let op de ingang met pilasters en het gebogen hoekraam uit 1814. Burgemeester J.J. Allan woonde hier vanaf 1898." },
+      { id: "avis", name: "Avis Colourworks, Allanstraat 266", lat: null, lon: null,
+        text: "Avis Colourworks aan de Allanstraat 266 was een verffabriek uit 1916, gebouwd op de plek van een verfmolen. Let op de rijen zaagtanddaken en de reliëfletters van cement." }
+    ]
+  },
+  chur: {
+    name: "Chur – Tirano (Albula en Bernina)",
+    mode: "route",
+    radius: 400,
+    sights: [
+      { id: "solis", name: "Solis-viaduct", lat: null, lon: null, text: "Het Solis-viaduct voert de lijn voor het eerst over de Albula. Met 89 meter is het de hoogste brug van de Rhätische Bahn." },
+      { id: "schmitten", name: "Schmittentobel-viaduct", lat: null, lon: null, text: "Dit viaduct is 35 meter hoog en 137 meter lang. Het is een van de vele kunstwerken waarmee de spoorlijn het diepe dal overbrugt." },
+      { id: "landwasser", name: "Landwasserviaduct", lat: null, lon: null, text: "Het Landwasserviaduct is 65 meter hoog en loopt in een bocht met een straal van 100 meter. De trein rijdt vanaf de brug rechtstreeks een rotstunnel in. Het viaduct is gebouwd in 1901 en 1902, zonder steigers, met twee kranen. Het is gemaakt van donkere kalksteen." },
+      { id: "filisur", name: "Filisur", lat: null, lon: null, text: "In Filisur takt de lijn naar Davos af. Vanaf hier begint de klim naar de Albulapas." },
+      { id: "filisur-bergun", name: "Filisur – Bergün", lat: null, lon: null, text: "Tussen Filisur en Bergün klimt de lijn 292 meter en passeert de eerste spiraaltunnel." },
+      { id: "bergun-preda", name: "Bergün – Preda, spiraaltunnels", lat: null, lon: null, text: "Dit is het ingewikkeldste stuk van de lijn. De trein stijgt 417 meter over slechts 6,5 kilometer hemelsbreed. Daarom is het spoor met ongeveer 12 kilometer verlengd, met drie spiraaltunnels, twee bochttunnels en vier viaducten." },
+      { id: "preda", name: "Preda", lat: null, lon: null, text: "Preda ligt op 1789 meter en is het hoogste station van de Albulalijn." },
+      { id: "albulatunnel", name: "Albulatunnel", lat: null, lon: null, text: "De Albulatunnel is 5866 meter lang en loopt onder de waterscheiding tussen Rijn en Donau. Het hoogste punt is 1820 meter. De twee tunnelbuizen kwamen op 29 mei 1902 bij elkaar. 1316 mensen werkten aan de tunnel en 16 van hen kwamen om bij ongelukken." },
+      { id: "samedan", name: "Spinas, Bever en Samedan", lat: null, lon: null, text: "Na de tunnel ben je in de Engadin. In Bever komt de lijn uit Scuol-Tarasp erbij. In Samedan takt de Berninalijn af richting Pontresina." },
+      { id: "morteratsch", name: "Morteratsch", lat: null, lon: null, text: "Het station Morteratsch ligt zo'n twee kilometer onder de Morteratsch-gletsjer. Vlak erbij ligt de Montebello-bocht." },
+      { id: "ospizio", name: "Ospizio Bernina, hoogste punt", lat: null, lon: null, text: "Op 2253 meter ligt het hoogste punt van de lijn. Het is de hoogste spoorwegovergang van Europa en de hoogste adhesielijn van het continent. De lijn reed eerst alleen in de zomer. Pas in 1913 en 1914 begon de winterdienst." },
+      { id: "lagobianco", name: "Lago Bianco", lat: null, lon: null, text: "De dam van het Lago Bianco is 15 meter hoog en 283 meter lang. Het meer ligt op de waterscheiding tussen Donau en Po." },
+      { id: "alpgruem", name: "Alp Grüm", lat: null, lon: null, text: "Alp Grüm ligt op de boomgrens, als laatste station voor de Italiaanse grens. Daarna daalt de lijn steil, met hellingen tot 7 procent." },
+      { id: "palue", name: "Palü-tunnels en -galerijen", lat: null, lon: null, text: "Hier volgen bochten van 180 graden elkaar op door de Palü-tunnels en galerijen." },
+      { id: "cavaglia", name: "Cavaglia, Cadera en Privilasco", lat: null, lon: null, text: "De lijn zigzagt omlaag naar het Poschiavodal. Hier zijn de hellingen het steilst." },
+      { id: "poschiavo", name: "Poschiavo", lat: null, lon: null, text: "Het station ligt net buiten het dorp. Er staan een depot en werkplaats met historische railcars." },
+      { id: "poschiavomeer", name: "Meer van Poschiavo", lat: null, lon: null, text: "De lijn loopt langs het meer van Poschiavo op 965 meter hoogte." },
+      { id: "brusio", name: "Kringviaduct van Brusio", lat: null, lon: null, text: "Het viaduct van Brusio draait een volledige cirkel, zodat de lijn hoogte kan verliezen." },
+      { id: "tirano", name: "Campocologno en Tirano", lat: null, lon: null, text: "Campocologno is een groot grensstation vanwege de douane. In Tirano eindigt de lijn en sluit hij aan op het Italiaanse net." }
+    ]
+  }
+};
+
+/* ---------- Toestand ---------- */
+var state = {
+  routeId: "westzaan",
+  mode: "vrij",
+  played: {},            // routeId -> {sightId:true}
+  overrides: {},         // routeId -> {sightId:{lat,lon}}
+  pos: null,             // laatste GPS-meting
+  watchId: null,
+  wake: null,
+  current: null          // laatst gespeelde sight
+};
+
+function $(id) { return document.getElementById(id); }
+function route() { return ROUTES[state.routeId]; }
+function playedSet() { if (!state.played[state.routeId]) state.played[state.routeId] = {}; return state.played[state.routeId]; }
+function scale() { return parseFloat($("scale").value) || 1; }
+function fmt1(n) { return String(n.toFixed(1)).replace(".", ","); }
+
+function coordsOf(s) {
+  var o = state.overrides[state.routeId] && state.overrides[state.routeId][s.id];
+  if (o) return o;
+  if (typeof s.lat === "number" && typeof s.lon === "number") return { lat: s.lat, lon: s.lon };
+  return null;
+}
+
+/* ---------- Rekenen (los te testen) ---------- */
+function dist(lat1, lon1, lat2, lon2) {
+  var R = 6371000, t = Math.PI / 180;
+  var dLa = (lat2 - lat1) * t, dLo = (lon2 - lon1) * t;
+  var x = Math.pow(Math.sin(dLa / 2), 2) + Math.cos(lat1 * t) * Math.cos(lat2 * t) * Math.pow(Math.sin(dLo / 2), 2);
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+// Geeft de sight die nu afgaat, of null. In routemodus tellen alleen de eerste drie nog niet gespeelde sights met coördinaat.
+function pickTrigger(list, played, pos, mode, sc) {
+  var cands = list.filter(function (s) { return !played[s.id] && coordsOf(s); });
+  if (mode === "route") cands = cands.slice(0, 3);
+  var best = null, bd = Infinity;
+  cands.forEach(function (s) {
+    var c = coordsOf(s);
+    var d = dist(pos.lat, pos.lon, c.lat, c.lon);
+    var r = (s.r || route().radius) * sc;
+    if (d <= r && d < bd) { best = s; bd = d; }
+  });
+  return best;
+}
+
+/* ---------- Spraak ---------- */
+var voices = [];
+function loadVoices() {
+  if (!("speechSynthesis" in window)) { $("voiceNote").textContent = "Deze browser heeft geen spraak. Je kunt de tekst wel lezen."; return; }
+  voices = window.speechSynthesis.getVoices();
+  var nl = voices.filter(function (v) { return /^nl/i.test(v.lang); });
+  var sel = $("voiceSel"), keep = sel.value;
+  sel.innerHTML = "";
+  var list = nl.length ? nl : voices;
+  list.forEach(function (v, i) {
+    var o = document.createElement("option");
+    o.value = v.name; o.textContent = v.name + " (" + v.lang + ")";
+    sel.appendChild(o);
+  });
+  if (keep) sel.value = keep;
+  $("voiceNote").textContent = nl.length
+    ? nl.length + " Nederlandse stem(men) gevonden."
+    : "Geen Nederlandse stem gevonden. Installeer er een in de tekst-naar-spraak-instellingen van de telefoon en laad de pagina opnieuw.";
+}
+if ("speechSynthesis" in window) {
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    var parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+    parts.forEach(function (p) {
+      p = p.trim(); if (!p) return;
+      var u = new SpeechSynthesisUtterance(p);
+      u.lang = "nl-NL";
+      var v = voices.filter(function (x) { return x.name === $("voiceSel").value; })[0];
+      if (v) u.voice = v;
+      u.rate = parseFloat($("rate").value) || 1;
+      window.speechSynthesis.speak(u);
+    });
+  } catch (e) { log("Spraak mislukt: " + e.message); }
+}
+function silence() { try { window.speechSynthesis.cancel(); } catch (e) {} }
+
+/* ---------- Weergave ---------- */
+function log(msg) {
+  var li = document.createElement("li");
+  var t = new Date();
+  li.textContent = t.toLocaleTimeString("nl-NL") + "  " + msg;
+  var ul = $("log");
+  ul.insertBefore(li, ul.firstChild);
+  while (ul.children.length > 8) ul.removeChild(ul.lastChild);
+}
+
+function play(s, why) {
+  playedSet()[s.id] = true;
+  state.current = s;
+  $("nowTitle").textContent = s.name;
+  $("nowText").textContent = s.text;
+  $("nowText").classList.remove("muted");
+  speak(s.text);
+  log((why || "Afgespeeld") + ": " + s.name);
+  render();
+}
+
+function render() {
+  var r = route();
+  var ul = $("list");
+  ul.innerHTML = "";
+  var withCoords = 0;
+  r.sights.forEach(function (s, i) {
+    var c = coordsOf(s);
+    if (c) withCoords++;
+    var li = document.createElement("li");
+    var isDone = !!playedSet()[s.id];
+    li.className = "sight" + (isDone ? " done" : "");
+    var left = document.createElement("div");
+    var nm = document.createElement("div"); nm.className = "name"; nm.textContent = (i + 1) + ". " + s.name;
+    var meta = document.createElement("div"); meta.className = "meta";
+    if (!c) meta.textContent = "Nog geen coördinaat";
+    else if (state.pos) meta.textContent = Math.round(dist(state.pos.lat, state.pos.lon, c.lat, c.lon)) + " m";
+    else meta.textContent = "Wacht op GPS";
+    if (c && state.overrides[state.routeId] && state.overrides[state.routeId][s.id]) meta.textContent += " · eigen punt";
+    left.appendChild(nm); left.appendChild(meta);
+    var pill = document.createElement("span");
+    pill.className = "pill" + (isDone ? " ok" : "");
+    pill.textContent = isDone ? "gespeeld" : "wacht";
+    var btns = document.createElement("div"); btns.className = "btns";
+    btns.appendChild(mkBtn("Speel", function () { play(s, "Handmatig"); }));
+    btns.appendChild(mkBtn("Zet hier", function () { setHere(s); }));
+    if (c) btns.appendChild(mkBtn("Simuleer aankomst", function () { simulate(s); }));
+    if (state.overrides[state.routeId] && state.overrides[state.routeId][s.id]) btns.appendChild(mkBtn("Wis eigen punt", function () { delete state.overrides[state.routeId][s.id]; saveOverrides(); render(); }));
+    li.appendChild(left); li.appendChild(pill); li.appendChild(btns);
+    ul.appendChild(li);
+  });
+  $("routeNote").textContent = withCoords === r.sights.length
+    ? "Alle " + r.sights.length + " sights hebben een coördinaat."
+    : withCoords + " van " + r.sights.length + " sights hebben een coördinaat. De rest speel je met \"Speel volgende\", of stel je in met \"Zet hier\".";
+  exportPoints();
+}
+function mkBtn(label, fn) { var b = document.createElement("button"); b.className = "small"; b.type = "button"; b.textContent = label; b.addEventListener("click", fn); return b; }
+
+/* ---------- Eigen punten ---------- */
+function loadOverrides() { try { var s = localStorage.getItem("treingids.overrides"); if (s) state.overrides = JSON.parse(s) || {}; } catch (e) {} }
+function saveOverrides() { try { localStorage.setItem("treingids.overrides", JSON.stringify(state.overrides)); } catch (e) {} }
+function setHere(s) {
+  if (!state.pos) { log("Nog geen GPS-meting. Start de gids en wacht tot de GPS een positie geeft."); return; }
+  if (!state.overrides[state.routeId]) state.overrides[state.routeId] = {};
+  state.overrides[state.routeId][s.id] = { lat: +state.pos.lat.toFixed(6), lon: +state.pos.lon.toFixed(6) };
+  saveOverrides();
+  log("Punt opgeslagen voor " + s.name + " (nauwkeurigheid " + Math.round(state.pos.accuracy || 0) + " m)");
+  render();
+}
+function exportPoints() {
+  var out = {};
+  Object.keys(state.overrides).forEach(function (rid) {
+    var m = state.overrides[rid]; if (!m) return;
+    Object.keys(m).forEach(function (sid) { (out[rid] = out[rid] || {})[sid] = m[sid]; });
+  });
+  $("exportBox").value = Object.keys(out).length ? JSON.stringify(out, null, 1) : "Nog geen eigen punten.";
+}
+
+/* ---------- GPS ---------- */
+function onPosition(p) {
+  state.pos = { lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, speed: p.coords.speed };
+  var acc = Math.round(state.pos.accuracy || 0);
+  $("gpsPill").textContent = "GPS aan"; $("gpsPill").className = "pill ok";
+  var info = "Nauwkeurigheid " + acc + " m";
+  if (typeof state.pos.speed === "number" && state.pos.speed >= 0) info += " · " + Math.round(state.pos.speed * 3.6) + " km/u";
+  $("gpsInfo").textContent = info + (acc > 100 ? ". Zwak signaal: ga bij het raam zitten." : ".");
+  var hit = pickTrigger(route().sights, playedSet(), state.pos, state.mode, scale());
+  if (hit) play(hit, "GPS");
+  else render();
+}
+function onGpsError(e) {
+  $("gpsPill").textContent = "GPS fout"; $("gpsPill").className = "pill warn";
+  var msg = e.code === 1 ? (window.isSecureContext === false
+              ? "Chrome blokkeert locatie op een lokaal bestand. Zet deze pagina op een https-adres (bijvoorbeeld je Oddgamez-site) en open hem daar."
+              : "Locatie is geweigerd. Sta locatie toe voor deze site in de Chrome-instellingen en laad de pagina opnieuw.") :
+            e.code === 2 ? "Positie niet beschikbaar (tunnel of geen ontvangst). De gids wacht." :
+            "GPS duurde te lang. De gids probeert door te gaan.";
+  $("gpsInfo").textContent = msg;
+  log("GPS: " + msg);
+}
+function start() {
+  // Gebruikersgebaar: spraak ontgrendelen en GPS starten.
+  speak("Gids gestart.");
+  if (!navigator.geolocation) { $("gpsInfo").textContent = "Deze browser heeft geen GPS."; return; }
+  if (state.watchId !== null) return;
+  state.watchId = navigator.geolocation.watchPosition(onPosition, onGpsError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  $("startBtn").disabled = true; $("stopBtn").disabled = false;
+  $("gpsPill").textContent = "GPS zoekt"; $("gpsPill").className = "pill";
+  requestWake();
+  log("Gids gestart");
+}
+function stop() {
+  if (state.watchId !== null) navigator.geolocation.clearWatch(state.watchId);
+  state.watchId = null;
+  $("startBtn").disabled = false; $("stopBtn").disabled = true;
+  $("gpsPill").textContent = "GPS uit"; $("gpsPill").className = "pill";
+  silence();
+  try { if (state.wake) { state.wake.release(); state.wake = null; } } catch (e) {}
+  log("Gids gestopt");
+}
+function requestWake() {
+  try {
+    if ("wakeLock" in navigator) navigator.wakeLock.request("screen").then(function (w) { state.wake = w; }, function () {});
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && state.watchId !== null) requestWake(); });
+
+function simulate(s) {
+  var c = coordsOf(s);
+  onPosition({ coords: { latitude: c.lat, longitude: c.lon, accuracy: 5, speed: 0 } });
+  log("Simulatie: aangekomen bij " + s.name);
+}
+
+/* ---------- Knoppen ---------- */
+function fillRoutes() {
+  var sel = $("routeSel");
+  Object.keys(ROUTES).forEach(function (id) {
+    var o = document.createElement("option"); o.value = id; o.textContent = ROUTES[id].name; sel.appendChild(o);
+  });
+}
+function chooseRoute(id) {
+  state.routeId = id;
+  state.mode = ROUTES[id].mode;
+  $("modeSel").value = state.mode;
+  $("nowTitle").textContent = "Nog niets gespeeld";
+  $("nowText").textContent = "Hier verschijnt de tekst van de sight die je passeert.";
+  $("nowText").classList.add("muted");
+  render();
+}
+$("routeSel").addEventListener("change", function (e) { chooseRoute(e.target.value); });
+$("modeSel").addEventListener("change", function (e) { state.mode = e.target.value; });
+$("startBtn").addEventListener("click", start);
+$("stopBtn").addEventListener("click", stop);
+$("againBtn").addEventListener("click", function () { if (state.current) speak(state.current.text); });
+$("silenceBtn").addEventListener("click", silence);
+$("nextBtn").addEventListener("click", function () {
+  var next = route().sights.filter(function (s) { return !playedSet()[s.id]; })[0];
+  if (next) play(next, "Volgende"); else log("Alles is al gespeeld.");
+});
+$("testBtn").addEventListener("click", function () { speak("Dit is een test van de Nederlandse stem. De Schoolmeester is de enige overgebleven papierwindmolen ter wereld."); });
+$("resetBtn").addEventListener("click", function () { state.played[state.routeId] = {}; log("Alles staat weer klaar"); render(); });
+$("scale").addEventListener("input", function () { $("scaleVal").textContent = fmt1(scale()); });
+$("rate").addEventListener("input", function () { $("rateVal").textContent = fmt1(parseFloat($("rate").value)); });
+
+if (window.isSecureContext === false) $("httpsWarn").hidden = false;
+fillRoutes();
+loadOverrides();
+chooseRoute("westzaan");
+
+// Voor tests
+window.__tg = { dist: dist, pickTrigger: pickTrigger, state: state, ROUTES: ROUTES, onPosition: onPosition };
+</script>
+</body>
+</html>
