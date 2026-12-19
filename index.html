@@ -41,6 +41,7 @@ li .btns{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 li.done .name{color:var(--ok)}
 #log{font-size:.8rem;color:var(--muted);margin:0;padding-left:16px;list-style:disc}
 #log li{border:0;padding:0;display:list-item}
+[hidden]{display:none!important}
 textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -56,8 +57,9 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
   <div class="row">
     <div style="flex:2 1 180px"><label for="routeSel">Route</label><select id="routeSel"></select></div>
     <div style="flex:1 1 130px"><label for="modeSel">Activering</label>
-      <select id="modeSel"><option value="vrij">Vrij (alles in de buurt)</option><option value="route">Volgorde (volgende drie)</option></select></div>
+      <select id="modeSel"><option value="vrij">Vrij (alles in de buurt)</option><option value="route">Volgorde (volgende vier)</option></select></div>
   </div>
+  <label id="revWrap" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="revChk" type="checkbox"> Omgekeerde richting (terugreis)</label>
   <p id="routeNote" class="muted" style="margin:8px 0 0"></p>
 </section>
 
@@ -120,6 +122,7 @@ var ROUTES = {
   westzaan: {
     name: "Test Westzaan (molens en oude gebouwen)",
     mode: "vrij",
+    noReverse: true,
     radius: 80,
     sights: [
       { id: "schoolmeester", name: "Papiermolen De Schoolmeester", lat: 52.468611, lon: 4.788611,
@@ -140,30 +143,502 @@ var ROUTES = {
         text: "Avis Colourworks aan de Allanstraat 266 was een verffabriek uit 1916, gebouwd op de plek van een verfmolen. Let op de rijen zaagtanddaken en de reliëfletters van cement." }
     ]
   },
+  basel_interlaken: {
+    "name": "Basel – Interlaken (Olten, Bern, Thun)",
+    "mode": "route",
+    "radius": 400,
+    "sights": [
+      {
+        "id": "basel",
+        "name": "Basel",
+        "lat": 47.55806,
+        "lon": 7.58778,
+        "text": "Basel ligt aan de Rijn, bij het punt waar Zwitserland, Frankrijk en Duitsland samenkomen. De kunstcollectie van het Kunstmuseum gaat terug tot 1661.",
+        "r": 1500
+      },
+      {
+        "id": "olten",
+        "name": "Olten",
+        "lat": 47.35,
+        "lon": 7.9,
+        "text": "Olten is een belangrijk spoorknooppunt, waar veel lijnen door Zwitserland samenkomen. In het stadje staat een overdekte houten brug.",
+        "r": 1500
+      },
+      {
+        "id": "bern",
+        "name": "Bern",
+        "lat": 46.94806,
+        "lon": 7.4475,
+        "text": "De oude binnenstad van Bern staat sinds 1983 op de werelderfgoedlijst van UNESCO. Het Bundeshaus, het parlementsgebouw, werd gebouwd tussen 1857 en 1902. Bekend zijn ook de Zytglogge, de klokkentoren, en de Bärengraben.",
+        "r": 2000
+      },
+      {
+        "id": "thun",
+        "name": "Thun en kasteel",
+        "lat": 46.7600778,
+        "lon": 7.6298222,
+        "text": "Thun ligt waar de Aare uit het Meer van Thun stroomt. Het kasteel werd tussen 1180 en 1190 gebouwd door hertog Berthold de Vijfde van Zähringen. In de toren zit een museum, dat in 1888 opende. Thun heeft de grootste garnizoensplaats van Zwitserland.",
+        "r": 1500
+      },
+      {
+        "id": "meerthun",
+        "name": "Meer van Thun",
+        "lat": 46.683,
+        "lon": 7.717,
+        "text": "Het Meer van Thun is 17,5 kilometer lang en op het diepste punt 217 meter diep. Rond het meer zie je bergtoppen als de Niesen, de Niederhorn en de Stockhorn.",
+        "r": 4000
+      },
+      {
+        "id": "spiez",
+        "name": "Kasteel van Spiez",
+        "lat": 46.6891528,
+        "lon": 7.6873778,
+        "text": "De donjon van het kasteel van Spiez dateert van rond het jaar 1200. In 1338 kocht Johann de Tweede von Bubenberg het kasteel.",
+        "r": 1500
+      },
+      {
+        "id": "niesen",
+        "name": "Niesen",
+        "lat": 46.64611,
+        "lon": 7.6525,
+        "text": "De Niesen is 2362 meter hoog en wordt de Zwitserse piramide genoemd, door zijn regelmatige vorm. De Niesenbahn werd in 1910 voltooid.",
+        "r": 5500
+      },
+      {
+        "id": "interlaken",
+        "name": "Interlaken",
+        "lat": 46.683,
+        "lon": 7.85,
+        "text": "Interlaken ligt tussen het Meer van Brienz en het Meer van Thun, en de naam betekent zoiets als tussen de meren. In 1891 kreeg de plaats deze naam. Eerder heette hij Aarmühle.",
+        "r": 1800
+      }
+    ]
+  },
+  interlaken_luzern: {
+    "name": "Interlaken – Luzern (Brünig)",
+    "mode": "route",
+    "radius": 400,
+    "sights": [
+      {
+        "id": "meerbrienz",
+        "name": "Meer van Brienz",
+        "lat": 46.717,
+        "lon": 7.967,
+        "text": "Het Meer van Brienz is op het diepste punt 260 meter diep. Aan dit meer ligt de Giessbach.",
+        "r": 4000
+      },
+      {
+        "id": "brienz",
+        "name": "Brienz",
+        "lat": null,
+        "lon": null,
+        "text": "Brienz staat bekend om zijn houtsnijkunst. De houtsnijschool werd in 1862 opgericht. Hier begint ook de Rothorn-stoomtrein, en in de buurt ligt het openluchtmuseum Ballenberg."
+      },
+      {
+        "id": "meiringen",
+        "name": "Meiringen",
+        "lat": 46.7275,
+        "lon": 8.18722,
+        "text": "Meiringen is bekend van Sherlock Holmes, want vlakbij liggen de Reichenbachvallen waar hij in het verhaal van Arthur Conan Doyle verdween. Volgens de plaatselijke overlevering komt ook de meringue uit Meiringen.",
+        "r": 1500
+      },
+      {
+        "id": "brunig",
+        "name": "Brünigpas",
+        "lat": 46.75778,
+        "lon": 8.13778,
+        "text": "De Brünigpas ligt op 1008 meter hoogte. De spoorlijn kruist hier de bergrug tussen het Berner Oberland en Obwalden.",
+        "r": 2500
+      },
+      {
+        "id": "lungern",
+        "name": "Meer van Lungern",
+        "lat": 46.8025,
+        "lon": 8.16333,
+        "text": "Het waterpeil van het Meer van Lungern is vanaf 1836 zo'n 36 meter verlaagd, via een afvoertunnel van 380 meter. Het meer is op het diepst 68 meter.",
+        "r": 2500
+      },
+      {
+        "id": "sarnen",
+        "name": "Sarnen",
+        "lat": 46.89611,
+        "lon": 8.24556,
+        "text": "Sarnen is de hoofdplaats van het kanton Obwalden, aan het Sarnermeer.",
+        "r": 2000
+      },
+      {
+        "id": "pilatus",
+        "name": "Alpnachstad en de Pilatus",
+        "lat": 46.933,
+        "lon": 8.267,
+        "text": "Bij Alpnachstad begint de Pilatusbahn, de steilste tandradbaan ter wereld, met hellingen tot 48 procent. De baan opende op 4 juni 1889. De hoogste top van de Pilatus, de Tomlishorn, is 2128 meter hoog.",
+        "r": 2500
+      },
+      {
+        "id": "luzern",
+        "name": "Luzern",
+        "lat": 47.05,
+        "lon": 8.3,
+        "text": "Luzern ligt waar het Meer van Luzern uitstroomt in de Reuss, met de Pilatus en de Rigi in zicht. De Kapellbrücke is gebouwd in de veertiende eeuw en geldt als de oudste overdekte houten brug van Europa. Op 18 augustus 1993 brandde hij grotendeels af, op 14 april 1994 ging hij weer open. De watertoren erbij is 34,5 meter hoog. Aan het meer staat het cultuurcentrum KKL van architect Jean Nouvel.",
+        "r": 2000
+      }
+    ]
+  },
+  luzern_chur: {
+    "name": "Luzern – Chur (Zug, Zürich, Walensee)",
+    "mode": "route",
+    "radius": 400,
+    "sights": [
+      {
+        "id": "zugermeer",
+        "name": "Zugermeer en de Rigi",
+        "lat": 47.117,
+        "lon": 8.483,
+        "text": "Het Zugermeer is op het diepst 197 meter. Aan de zuidwestkant daalt de Rigi, 1798 meter hoog, steil naar het water. Op de Rigi reed vanaf 21 mei 1871 de eerste bergspoorweg van Europa, een tandradbaan. De stad Zug ligt aan het meer.",
+        "r": 5000
+      },
+      {
+        "id": "zurich",
+        "name": "Zürich",
+        "lat": 47.37444,
+        "lon": 8.54111,
+        "text": "Zürich is de grootste stad van Zwitserland en ligt aan de noordwestpunt van het Meer van Zürich. Het hoofdstation is een van de grootste en drukste van het land.",
+        "r": 1200
+      },
+      {
+        "id": "zurichmeer",
+        "name": "Meer van Zürich",
+        "lat": 47.2475,
+        "lon": 8.6775,
+        "text": "Het Meer van Zürich is 40 kilometer lang en op het diepst 136 meter. Aan de noordwestkant stroomt het uit als de Limmat, een zijrivier van de Aare.",
+        "r": 4500
+      },
+      {
+        "id": "walensee",
+        "name": "Walensee",
+        "lat": 47.117,
+        "lon": 9.2,
+        "text": "Het Walensee is op het diepst 151 meter. De spoorlijn Ziegelbrücke–Sargans loopt langs de zuidoever, met haltes als Mühlehorn, Murg, Unterterzen en Walenstadt.",
+        "r": 3500
+      },
+      {
+        "id": "churfirsten",
+        "name": "Churfirsten",
+        "lat": 47.15194,
+        "lon": 9.29806,
+        "text": "De zeven Churfirsten rijzen aan de noordkant steil op uit het meer, van 419 meter bij het water tot 2306 meter bij de top, de Hinterrugg. De zeven toppen zijn bijna even hoog, ze verschillen hooguit zo'n 100 meter.",
+        "r": 5000
+      },
+      {
+        "id": "sargans",
+        "name": "Sargans",
+        "lat": 47.033,
+        "lon": 9.433,
+        "text": "Het kasteel van Sargans is ouder dan de Zwitserse Bond van 1291 en wordt voor het eerst genoemd in 1282. Sargans is een spoorknooppunt, waar de lijnen naar Chur, Zürich en de Bodensee samenkomen. Die lijn werd in 1859 gebouwd, de lijn naar Wenen kwam in 1884.",
+        "r": 1500
+      },
+      {
+        "id": "badragaz",
+        "name": "Bad Ragaz",
+        "lat": 47.0,
+        "lon": 9.5,
+        "text": "Bad Ragaz is een kuuroord met een beroemde bron, aan het eind van het Taminadal. Schrijfster Johanna Spyri zou hier rond 1880 het boek Heidi hebben geschreven.",
+        "r": 1800
+      },
+      {
+        "id": "chur",
+        "name": "Chur",
+        "lat": 46.85,
+        "lon": 9.533,
+        "text": "Chur geldt als de oudste stad van Zwitserland. Archeologen vonden sporen van bewoning uit de Pfyn-cultuur, van 3900 tot 3500 voor Christus. De stad ligt aan de Rijn, op de plek waar de rivier naar het noorden draait. Vanaf het station vertrekken ook de smalspoortreinen van de Rhätische Bahn.",
+        "r": 1500
+      }
+    ]
+  },
   chur: {
-    name: "Chur – Tirano (Albula en Bernina)",
-    mode: "route",
-    radius: 400,
-    sights: [
-      { id: "solis", name: "Solis-viaduct", lat: null, lon: null, text: "Het Solis-viaduct voert de lijn voor het eerst over de Albula. Met 89 meter is het de hoogste brug van de Rhätische Bahn." },
-      { id: "schmitten", name: "Schmittentobel-viaduct", lat: null, lon: null, text: "Dit viaduct is 35 meter hoog en 137 meter lang. Het is een van de vele kunstwerken waarmee de spoorlijn het diepe dal overbrugt." },
-      { id: "landwasser", name: "Landwasserviaduct", lat: null, lon: null, text: "Het Landwasserviaduct is 65 meter hoog en loopt in een bocht met een straal van 100 meter. De trein rijdt vanaf de brug rechtstreeks een rotstunnel in. Het viaduct is gebouwd in 1901 en 1902, zonder steigers, met twee kranen. Het is gemaakt van donkere kalksteen." },
-      { id: "filisur", name: "Filisur", lat: null, lon: null, text: "In Filisur takt de lijn naar Davos af. Vanaf hier begint de klim naar de Albulapas." },
-      { id: "filisur-bergun", name: "Filisur – Bergün", lat: null, lon: null, text: "Tussen Filisur en Bergün klimt de lijn 292 meter en passeert de eerste spiraaltunnel." },
-      { id: "bergun-preda", name: "Bergün – Preda, spiraaltunnels", lat: null, lon: null, text: "Dit is het ingewikkeldste stuk van de lijn. De trein stijgt 417 meter over slechts 6,5 kilometer hemelsbreed. Daarom is het spoor met ongeveer 12 kilometer verlengd, met drie spiraaltunnels, twee bochttunnels en vier viaducten." },
-      { id: "preda", name: "Preda", lat: null, lon: null, text: "Preda ligt op 1789 meter en is het hoogste station van de Albulalijn." },
-      { id: "albulatunnel", name: "Albulatunnel", lat: null, lon: null, text: "De Albulatunnel is 5866 meter lang en loopt onder de waterscheiding tussen Rijn en Donau. Het hoogste punt is 1820 meter. De twee tunnelbuizen kwamen op 29 mei 1902 bij elkaar. 1316 mensen werkten aan de tunnel en 16 van hen kwamen om bij ongelukken." },
-      { id: "samedan", name: "Spinas, Bever en Samedan", lat: null, lon: null, text: "Na de tunnel ben je in de Engadin. In Bever komt de lijn uit Scuol-Tarasp erbij. In Samedan takt de Berninalijn af richting Pontresina." },
-      { id: "morteratsch", name: "Morteratsch", lat: null, lon: null, text: "Het station Morteratsch ligt zo'n twee kilometer onder de Morteratsch-gletsjer. Vlak erbij ligt de Montebello-bocht." },
-      { id: "ospizio", name: "Ospizio Bernina, hoogste punt", lat: null, lon: null, text: "Op 2253 meter ligt het hoogste punt van de lijn. Het is de hoogste spoorwegovergang van Europa en de hoogste adhesielijn van het continent. De lijn reed eerst alleen in de zomer. Pas in 1913 en 1914 begon de winterdienst." },
-      { id: "lagobianco", name: "Lago Bianco", lat: null, lon: null, text: "De dam van het Lago Bianco is 15 meter hoog en 283 meter lang. Het meer ligt op de waterscheiding tussen Donau en Po." },
-      { id: "alpgruem", name: "Alp Grüm", lat: null, lon: null, text: "Alp Grüm ligt op de boomgrens, als laatste station voor de Italiaanse grens. Daarna daalt de lijn steil, met hellingen tot 7 procent." },
-      { id: "palue", name: "Palü-tunnels en -galerijen", lat: null, lon: null, text: "Hier volgen bochten van 180 graden elkaar op door de Palü-tunnels en galerijen." },
-      { id: "cavaglia", name: "Cavaglia, Cadera en Privilasco", lat: null, lon: null, text: "De lijn zigzagt omlaag naar het Poschiavodal. Hier zijn de hellingen het steilst." },
-      { id: "poschiavo", name: "Poschiavo", lat: null, lon: null, text: "Het station ligt net buiten het dorp. Er staan een depot en werkplaats met historische railcars." },
-      { id: "poschiavomeer", name: "Meer van Poschiavo", lat: null, lon: null, text: "De lijn loopt langs het meer van Poschiavo op 965 meter hoogte." },
-      { id: "brusio", name: "Kringviaduct van Brusio", lat: null, lon: null, text: "Het viaduct van Brusio draait een volledige cirkel, zodat de lijn hoogte kan verliezen." },
-      { id: "tirano", name: "Campocologno en Tirano", lat: null, lon: null, text: "Campocologno is een groot grensstation vanwege de douane. In Tirano eindigt de lijn en sluit hij aan op het Italiaanse net." }
+    "name": "Chur – Tirano (Albula en Bernina)",
+    "mode": "route",
+    "radius": 400,
+    "sights": [
+      {
+        "id": "solis",
+        "name": "Solis-viaduct",
+        "lat": 46.67917,
+        "lon": 9.53028,
+        "text": "Het Solis-viaduct, gebouwd in 1902 naar een ontwerp van Hans Studer, voert de lijn over de Albula. Met rond de 89 meter is het de hoogste brug van de Rhätische Bahn. Het heeft elf bogen, de grootste overspanning is 42 meter en de brug is 164 meter lang.",
+        "r": 600
+      },
+      {
+        "id": "schmitten",
+        "name": "Schmittentobel-viaduct",
+        "lat": null,
+        "lon": null,
+        "text": "Dit viaduct is 35 meter hoog en 137 meter lang. Het is een van de vele kunstwerken waarmee de spoorlijn het diepe dal overbrugt."
+      },
+      {
+        "id": "landwasser",
+        "name": "Landwasserviaduct",
+        "lat": 46.68083,
+        "lon": 9.67583,
+        "text": "Het Landwasserviaduct is 65 meter hoog en loopt in een bocht met een straal van 100 meter. De trein rijdt aan één kant van de brug rechtstreeks een rotstunnel in. Het viaduct is gebouwd in 1901 en 1902, zonder steigers, met twee kranen. Het is gemaakt van donkere kalksteen. De bouw kostte 280.000 frank.",
+        "r": 600
+      },
+      {
+        "id": "filisur",
+        "name": "Filisur",
+        "lat": 46.667,
+        "lon": 9.683,
+        "text": "Filisur wordt voor het eerst genoemd in 1262. Hier takt de lijn naar Davos af. Tussen Filisur en Bergün overbrugt de spoorlijn een flink hoogteverschil.",
+        "r": 1500
+      },
+      {
+        "id": "filisur-bergun",
+        "name": "Filisur – Bergün",
+        "lat": null,
+        "lon": null,
+        "text": "Tussen Filisur en Bergün overbrugt de lijn 292 meter hoogteverschil en passeert een spiraaltunnel."
+      },
+      {
+        "id": "bergun-preda",
+        "name": "Bergün – Preda, spiraaltunnels",
+        "lat": null,
+        "lon": null,
+        "text": "Dit is het ingewikkeldste stuk van de lijn. Het hoogteverschil is 417 meter, over slechts 6,5 kilometer hemelsbreed. Daarom is het spoor met ongeveer 12 kilometer verlengd, met drie spiraaltunnels, twee bochttunnels en vier viaducten."
+      },
+      {
+        "id": "preda",
+        "name": "Preda",
+        "lat": null,
+        "lon": null,
+        "text": "Preda ligt op 1789 meter en is het hoogste station van de Albulalijn."
+      },
+      {
+        "id": "albulatunnel",
+        "name": "Albulatunnel",
+        "lat": 46.575,
+        "lon": 9.80889,
+        "text": "De Albulatunnel is 5866 meter lang en loopt onder de waterscheiding tussen Rijn en Donau. Het hoogste punt is 1820 meter. De twee tunnelbuizen kwamen op 29 mei 1902 bij elkaar. 1316 mensen werkten aan de tunnel en 16 van hen kwamen om bij ongelukken.",
+        "r": 3000
+      },
+      {
+        "id": "samedan",
+        "name": "Spinas, Bever en Samedan",
+        "lat": 46.533,
+        "lon": 9.867,
+        "text": "Aan deze kant van de Albulatunnel ligt de Engadin. In Bever komt de lijn uit Scuol-Tarasp erbij. In Samedan takt de Berninalijn af richting Pontresina.",
+        "r": 3500
+      },
+      {
+        "id": "morteratsch",
+        "name": "Morteratsch",
+        "lat": 46.40944,
+        "lon": 9.93167,
+        "text": "Het station Morteratsch ligt zo'n twee kilometer onder de Morteratsch-gletsjer. De rand van het ijs is tot 2016 meer dan 2800 meter teruggetrokken en is vanaf het station niet meer te zien. In 1973 was de gletsjer zeven kilometer lang, in 2016 nog 5,85 kilometer.",
+        "r": 3000
+      },
+      {
+        "id": "ospizio",
+        "name": "Ospizio Bernina, hoogste punt",
+        "lat": 46.41083,
+        "lon": 10.0275,
+        "text": "Op 2253 meter ligt het hoogste punt van de lijn. Het is de hoogste spoorwegovergang van Europa en de hoogste adhesielijn van het continent. De lijn reed eerst alleen in de zomer. Pas in 1913 en 1914 begon de winterdienst.",
+        "r": 1500
+      },
+      {
+        "id": "lagobianco",
+        "name": "Lago Bianco",
+        "lat": 46.40306,
+        "lon": 10.02167,
+        "text": "De dam van het Lago Bianco is 15 meter hoog en 283 meter lang. Het meer ligt op de waterscheiding tussen Donau en Po. Het stuwmeer werd aangelegd in 1910 en 1911.",
+        "r": 1500
+      },
+      {
+        "id": "alpgruem",
+        "name": "Alp Grüm",
+        "lat": 46.37475,
+        "lon": 10.03114,
+        "text": "Alp Grüm ligt op 2091 meter, op de boomgrens. Tussen hier en de Italiaanse grens loopt de lijn steil naar beneden, met hellingen tot 7 procent.",
+        "r": 800
+      },
+      {
+        "id": "palue",
+        "name": "Palü-tunnels en -galerijen",
+        "lat": null,
+        "lon": null,
+        "text": "Tussen Alp Grüm en Poschiavo volgen bochten van 180 graden elkaar op, door de Palü-tunnels en galerijen."
+      },
+      {
+        "id": "cavaglia",
+        "name": "Cavaglia, Cadera en Privilasco",
+        "lat": null,
+        "lon": null,
+        "text": "De lijn zigzagt tussen de Palü en het Poschiavodal. Hier zijn de hellingen het steilst."
+      },
+      {
+        "id": "poschiavo",
+        "name": "Poschiavo",
+        "lat": 46.317,
+        "lon": 10.05,
+        "text": "Het station ligt net buiten het dorp. Er staan een depot en werkplaats met historische railcars.",
+        "r": 1500
+      },
+      {
+        "id": "poschiavomeer",
+        "name": "Meer van Poschiavo",
+        "lat": 46.28222,
+        "lon": 10.09028,
+        "text": "De lijn loopt langs het meer van Poschiavo, op 962 meter hoogte. Het meer is op het diepst 85 meter. Het meer wordt al in het jaar 1010 genoemd.",
+        "r": 2500
+      },
+      {
+        "id": "brusio",
+        "name": "Kringviaduct van Brusio",
+        "lat": 46.25,
+        "lon": 10.133,
+        "text": "Het viaduct van Brusio draait een volledige cirkel, zodat de lijn hoogte kan verliezen.",
+        "r": 2500
+      },
+      {
+        "id": "tirano",
+        "name": "Campocologno en Tirano",
+        "lat": 46.21639,
+        "lon": 10.16889,
+        "text": "Campocologno is een groot grensstation vanwege de douane. In Tirano eindigt de Berninalijn en sluit hij aan op het Italiaanse net. Tirano staat bekend om de Madonna di Tirano, verbonden aan een verschijning van Maria op 29 september 1504.",
+        "r": 3500
+      }
+    ]
+  },
+  chur_brig: {
+    "name": "Chur – Brig (Glacier Express)",
+    "mode": "route",
+    "radius": 400,
+    "sights": [
+      {
+        "id": "reichenau",
+        "name": "Reichenau",
+        "lat": 46.82472,
+        "lon": 9.40889,
+        "text": "Bij Reichenau komen de Voor-Rijn en de Achter-Rijn bij elkaar en wordt het de Alpenrijn. In de zeventiende eeuw werden hier de eerste gebouwen van het kasteel van Reichenau neergezet.",
+        "r": 1500
+      },
+      {
+        "id": "ruinaulta",
+        "name": "Ruinaulta, de Rijnkloof",
+        "lat": 46.808138,
+        "lon": 9.314947,
+        "text": "De Ruinaulta is een kloof van ongeveer 14 kilometer lang, met wanden tot 350 meter hoog. Hij ontstond door de aardverschuiving van Flims, zo'n 9500 jaar geleden. Die stuwde de Voor-Rijn op tot een meer, dat leegliep toen de rivier door het puin sneed. Langs de kloof liggen de stations Valendas-Sagogn en Versam-Safien.",
+        "r": 4000
+      },
+      {
+        "id": "ilanz",
+        "name": "Ilanz",
+        "lat": 46.767,
+        "lon": 9.2,
+        "text": "Ilanz is de eerste stad aan de Rijn. Vanaf 1395 was het de hoofdstad van de Grijze Bond. De plaats ligt in de regio Surselva.",
+        "r": 1500
+      },
+      {
+        "id": "disentis",
+        "name": "Disentis en de abdij",
+        "lat": null,
+        "lon": null,
+        "text": "De Benedictijner abdij van Disentis is gesticht rond het jaar 700. Vroeger dacht men dat dit 614 was. De abdij ligt aan de route over de Lukmanierpas, die keizer Otto de Eerste en Frederik Barbarossa namen op hun reis naar het zuiden."
+      },
+      {
+        "id": "oberalp",
+        "name": "Oberalppas",
+        "lat": 46.659,
+        "lon": 8.671,
+        "text": "De Oberalppas ligt op 2044 meter, tussen Graubünden en Uri. Vlakbij ligt het Lai da Tuma, de bron van de Rijn, ongeveer twee uur lopen van de pas. De spoorlijn over de pas rijdt het hele jaar door.",
+        "r": 2500
+      },
+      {
+        "id": "andermatt",
+        "name": "Andermatt",
+        "lat": 46.617,
+        "lon": 8.583,
+        "text": "Andermatt ligt aan de Gotthardroute, sinds de route door de Schöllenen rond 1200 openging. In 1881 kwam de Gotthardtunnel, die onder het dorp doorloopt. Dat keerde het lot van het dorp. Bij de Duivelsbrug verloren Ierse graven op 17 maart 1608 een fortuin aan goud. Dat is nooit teruggevonden. Bij de Schöllenen staat een gedenkteken voor de veldtocht van de Russische generaal Soevorov in 1799.",
+        "r": 1500
+      },
+      {
+        "id": "realp",
+        "name": "Realp",
+        "lat": 46.583,
+        "lon": 8.5,
+        "text": "Realp ligt aan de voet van de Furkapas. Het heeft twee stations: Realp, en Realp DFB van de museumstoomtrein.",
+        "r": 1500
+      },
+      {
+        "id": "furkatunnel",
+        "name": "Furka-basistunnel",
+        "lat": 46.53528,
+        "lon": 8.45333,
+        "text": "De Furka-basistunnel is 15,4 kilometer lang en opende op 25 juni 1982. Hij loopt tussen Realp en Oberwald. De trein hoeft zo niet meer over de oude bergroute, die in de winter dicht ging.",
+        "r": 5000
+      },
+      {
+        "id": "oberwald",
+        "name": "Oberwald",
+        "lat": 46.533,
+        "lon": 8.35,
+        "text": "Oberwald ligt in het Goms, in het Zwitserse kanton Wallis. Het ligt onder de bron van de Rhône bij de Rhônegletsjer, vlak voor de Furka- en de Grimselpas.",
+        "r": 1500
+      },
+      {
+        "id": "brig",
+        "name": "Brig",
+        "lat": 46.317,
+        "lon": 7.967,
+        "text": "Het Stockalperpaleis in Brig werd tussen 1658 en 1678 gebouwd door Kaspar Stockalper, met drie torens en een binnenplaats met arcades. De welvaart van Brig komt van de Simplonpas. De weg over de pas opende in 1807, de spoortunnel eronder in 1906. Het station is van 1877 tot 1878 gebouwd.",
+        "r": 1500
+      }
+    ]
+  },
+  brig_zermatt: {
+    "name": "Brig – Zermatt (Matterhorn)",
+    "mode": "route",
+    "radius": 400,
+    "sights": [
+      {
+        "id": "visp",
+        "name": "Visp",
+        "lat": 46.29583,
+        "lon": 7.88333,
+        "text": "Visp ligt aan de samenvloeiing van de Vispa en de Rhône, negen kilometer ten westen van Brig. De chemiefabriek Lonza is met zo'n 5000 werknemers de grootste werkgever. Het station is een knooppunt van de Simplonlijn, de Lötschberglijn en de smalspoorlijn naar Zermatt.",
+        "r": 1500
+      },
+      {
+        "id": "randa",
+        "name": "Randa",
+        "lat": 46.1,
+        "lon": 7.783,
+        "text": "In 1991 kwam een groot deel van het dorp onder water te staan door een grote bergstorting. Vanaf Randa loop je in ongeveer twee uur naar de Charles Kuonen-hangbrug. Die opende in 2017 als onderdeel van de Europaweg, de wandelroute tussen Grächen en Zermatt, en wordt de langste eenvoudige hangbrug voor voetgangers ter wereld genoemd.",
+        "r": 2000
+      },
+      {
+        "id": "tasch",
+        "name": "Täsch",
+        "lat": 46.067,
+        "lon": 7.767,
+        "text": "Zermatt is autovrij en alleen met de trein bereikbaar. Daarom parkeren automobilisten in Täsch, vijf kilometer verderop, en nemen de pendeltrein. Täsch werd voor het eerst genoemd in 1302.",
+        "r": 1500
+      },
+      {
+        "id": "zermatt",
+        "name": "Zermatt",
+        "lat": 46.017,
+        "lon": 7.75,
+        "text": "Zermatt ligt op ongeveer 1600 meter en is autovrij, om het uitzicht op de Matterhorn te beschermen. Bijna alle voertuigen zijn elektrisch. Een tandradbaan loopt naar de Gornergrat op 3089 meter, volgens Wikipedia de hoogste openluchtspoorlijn van Europa.",
+        "r": 1500
+      },
+      {
+        "id": "matterhorn",
+        "name": "Matterhorn",
+        "lat": 45.97639,
+        "lon": 7.65861,
+        "text": "De Matterhorn is 4478 meter hoog. Hij werd voor het eerst beklommen op 14 juli 1865, onder leiding van Edward Whymper. Bij de afdaling vielen vier van de zeven klimmers te pletter.",
+        "r": 9500
+      }
     ]
   }
 };
@@ -172,7 +647,8 @@ var ROUTES = {
 var state = {
   routeId: "westzaan",
   mode: "vrij",
-  played: {},            // routeId -> {sightId:true}
+  played: {},            // routeId(+":r" omgekeerd) -> {sightId:true}
+  rev: {},               // routeId -> true als omgekeerd
   overrides: {},         // routeId -> {sightId:{lat,lon}}
   pos: null,             // laatste GPS-meting
   watchId: null,
@@ -182,7 +658,9 @@ var state = {
 
 function $(id) { return document.getElementById(id); }
 function route() { return ROUTES[state.routeId]; }
-function playedSet() { if (!state.played[state.routeId]) state.played[state.routeId] = {}; return state.played[state.routeId]; }
+function pkey() { return state.routeId + (state.rev[state.routeId] ? ":r" : ""); }
+function playedSet() { var k = pkey(); if (!state.played[k]) state.played[k] = {}; return state.played[k]; }
+function sightsOf() { var l = route().sights; return state.rev[state.routeId] ? l.slice().reverse() : l; }
 function scale() { return parseFloat($("scale").value) || 1; }
 function fmt1(n) { return String(n.toFixed(1)).replace(".", ","); }
 
@@ -201,10 +679,10 @@ function dist(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 
-// Geeft de sight die nu afgaat, of null. In routemodus tellen alleen de eerste drie nog niet gespeelde sights met coördinaat.
+// Geeft de sight die nu afgaat, of null. In routemodus tellen alleen de eerste vier nog niet gespeelde sights met coördinaat.
 function pickTrigger(list, played, pos, mode, sc) {
   var cands = list.filter(function (s) { return !played[s.id] && coordsOf(s); });
-  if (mode === "route") cands = cands.slice(0, 3);
+  if (mode === "route") cands = cands.slice(0, 4);
   var best = null, bd = Infinity;
   cands.forEach(function (s) {
     var c = coordsOf(s);
@@ -283,7 +761,8 @@ function render() {
   var ul = $("list");
   ul.innerHTML = "";
   var withCoords = 0;
-  r.sights.forEach(function (s, i) {
+  var SL = sightsOf();
+  SL.forEach(function (s, i) {
     var c = coordsOf(s);
     if (c) withCoords++;
     var li = document.createElement("li");
@@ -299,7 +778,7 @@ function render() {
     left.appendChild(nm); left.appendChild(meta);
     var pill = document.createElement("span");
     pill.className = "pill" + (isDone ? " ok" : "");
-    pill.textContent = isDone ? "gespeeld" : "wacht";
+    pill.textContent = isDone ? (playedSet()[s.id] === "skip" ? "overgeslagen" : "gespeeld") : "wacht";
     var btns = document.createElement("div"); btns.className = "btns";
     btns.appendChild(mkBtn("Speel", function () { play(s, "Handmatig"); }));
     btns.appendChild(mkBtn("Zet hier", function () { setHere(s); }));
@@ -308,9 +787,9 @@ function render() {
     li.appendChild(left); li.appendChild(pill); li.appendChild(btns);
     ul.appendChild(li);
   });
-  $("routeNote").textContent = withCoords === r.sights.length
-    ? "Alle " + r.sights.length + " sights hebben een coördinaat."
-    : withCoords + " van " + r.sights.length + " sights hebben een coördinaat. De rest speel je met \"Speel volgende\", of stel je in met \"Zet hier\".";
+  $("routeNote").textContent = withCoords === SL.length
+    ? "Alle " + SL.length + " sights hebben een coördinaat."
+    : withCoords + " van " + SL.length + " sights hebben een coördinaat. De rest speel je met \"Speel volgende\", of stel je in met \"Zet hier\".";
   exportPoints();
 }
 function mkBtn(label, fn) { var b = document.createElement("button"); b.className = "small"; b.type = "button"; b.textContent = label; b.addEventListener("click", fn); return b; }
@@ -343,8 +822,15 @@ function onPosition(p) {
   var info = "Nauwkeurigheid " + acc + " m";
   if (typeof state.pos.speed === "number" && state.pos.speed >= 0) info += " · " + Math.round(state.pos.speed * 3.6) + " km/u";
   $("gpsInfo").textContent = info + (acc > 100 ? ". Zwak signaal: ga bij het raam zitten." : ".");
-  var hit = pickTrigger(route().sights, playedSet(), state.pos, state.mode, scale());
-  if (hit) play(hit, "GPS");
+  var hit = pickTrigger(sightsOf(), playedSet(), state.pos, state.mode, scale());
+  if (hit) {
+    if (state.mode === "route") {
+      // Wat voor deze sight lag en nog niet speelde, is gemist: overslaan, anders blokkeert het de rest.
+      var L = sightsOf(), P = playedSet();
+      for (var i = 0; i < L.length && L[i].id !== hit.id; i++) if (!P[L[i].id]) P[L[i].id] = "skip";
+    }
+    play(hit, "GPS");
+  }
   else render();
 }
 function onGpsError(e) {
@@ -401,6 +887,8 @@ function chooseRoute(id) {
   state.routeId = id;
   state.mode = ROUTES[id].mode;
   $("modeSel").value = state.mode;
+  $("revWrap").hidden = !!ROUTES[id].noReverse;
+  $("revChk").checked = !!state.rev[id];
   $("nowTitle").textContent = "Nog niets gespeeld";
   $("nowText").textContent = "Hier verschijnt de tekst van de sight die je passeert.";
   $("nowText").classList.add("muted");
@@ -408,16 +896,17 @@ function chooseRoute(id) {
 }
 $("routeSel").addEventListener("change", function (e) { chooseRoute(e.target.value); });
 $("modeSel").addEventListener("change", function (e) { state.mode = e.target.value; });
+$("revChk").addEventListener("change", function (e) { state.rev[state.routeId] = e.target.checked; state.current = null; render(); });
 $("startBtn").addEventListener("click", start);
 $("stopBtn").addEventListener("click", stop);
 $("againBtn").addEventListener("click", function () { if (state.current) speak(state.current.text); });
 $("silenceBtn").addEventListener("click", silence);
 $("nextBtn").addEventListener("click", function () {
-  var next = route().sights.filter(function (s) { return !playedSet()[s.id]; })[0];
+  var next = sightsOf().filter(function (s) { return !playedSet()[s.id]; })[0];
   if (next) play(next, "Volgende"); else log("Alles is al gespeeld.");
 });
 $("testBtn").addEventListener("click", function () { speak("Dit is een test van de Nederlandse stem. De Schoolmeester is de enige overgebleven papierwindmolen ter wereld."); });
-$("resetBtn").addEventListener("click", function () { state.played[state.routeId] = {}; log("Alles staat weer klaar"); render(); });
+$("resetBtn").addEventListener("click", function () { state.played[pkey()] = {}; log("Alles staat weer klaar"); render(); });
 $("scale").addEventListener("input", function () { $("scaleVal").textContent = fmt1(scale()); });
 $("rate").addEventListener("input", function () { $("rateVal").textContent = fmt1(parseFloat($("rate").value)); });
 
