@@ -45,10 +45,10 @@ summary{cursor:pointer;font-weight:600;color:var(--head)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row>*{min-width:0}
 label{color:var(--muted);font-size:.85rem;display:block;margin-bottom:4px;font-weight:600}
-select,input[type=range],textarea{width:100%}
+select,input[type=range]{width:100%}
 input[type=range]{accent-color:var(--accent)}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
-select,textarea{background:#fff;color:var(--text);border:2px solid var(--line);border-radius:12px;padding:9px;font:inherit}
+select{background:#fff;color:var(--text);border:2px solid var(--line);border-radius:12px;padding:9px;font:inherit}
 button{font:inherit;font-weight:600;color:var(--text);background:var(--btn);border:0;border-radius:999px;padding:10px 18px;min-height:46px;cursor:pointer;transition:transform .12s,filter .12s}
 button:hover:not(:disabled){filter:brightness(.97);transform:translateY(-1px)}
 button:active:not(:disabled){transform:scale(.97)}
@@ -89,7 +89,6 @@ h2 .ico{vertical-align:middle;margin-right:8px}
 .legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:10px}
 .legend div{display:flex;align-items:center;gap:8px}
 [hidden]{display:none!important}
-textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -135,7 +134,7 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 
 <details>
   <summary>Sights zonder positie</summary>
-  <p class="muted">Deze hebben nog geen coördinaat. Laat ze zelf vertellen, of sta erbij en druk op "Zet hier".</p>
+  <p class="muted">Deze hebben nog geen coördinaat. Laat ze zelf vertellen met de knop Vertel.</p>
   <ul id="noCoord"></ul>
 </details>
 
@@ -169,12 +168,6 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 <details>
   <summary>Legenda van de pictogrammen</summary>
   <div class="legend" id="legend"></div>
-</details>
-
-<details>
-  <summary>Eigen punten (voor afstellen)</summary>
-  <p class="muted">Sta je bij een sight, druk dan bij die sight op "Zet hier". De app onthoudt dat punt op deze telefoon. Hieronder staan de punten als tekst, om te bewaren of aan Claude te geven.</p>
-  <textarea id="exportBox" readonly aria-label="Eigen punten"></textarea>
 </details>
 
 <section>
@@ -961,7 +954,6 @@ function fillLegend() {
 /* ---------- Toestand ---------- */
 var state = {
   played: {},            // uid -> true
-  overrides: {},         // routeId -> {sightId:{lat,lon}}
   pos: null,             // laatste GPS-meting
   country: null,         // nl / de / ch volgens GPS
   watchId: null,
@@ -991,8 +983,6 @@ function scale() { return parseFloat($("scale").value) || 1; }
 function fmt1(n) { return String(n.toFixed(1)).replace(".", ","); }
 
 function coordsOf(s) {
-  var o = state.overrides[s.routeId] && state.overrides[s.routeId][s.id];
-  if (o) return o;
   if (typeof s.lat === "number" && typeof s.lon === "number") return { lat: s.lat, lon: s.lon };
   return null;
 }
@@ -1125,8 +1115,6 @@ function play(s, why) {
   }
 }
 
-function hasOverride(s) { return !!(state.overrides[s.routeId] && state.overrides[s.routeId][s.id]); }
-
 /* ---------- Pijl richting sight ---------- */
 var ARROW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 21 L12 16.5 L4 21 Z"/></svg>';
 function relLabel(deg) { return ["voor", "rechts voor", "rechts", "rechts achter", "achter", "links achter", "links", "links voor"][Math.round(deg / 45) % 8]; }
@@ -1233,7 +1221,7 @@ function rowFor(s, metaText, withCoords) {
   var nm = document.createElement("div"); nm.className = "name";
   nm.appendChild(iconEl(s.cls));
   var nt = document.createElement("span"); nt.textContent = s.name; nm.appendChild(nt);
-  var meta = document.createElement("div"); meta.className = "meta"; meta.appendChild(document.createTextNode(metaText + (hasOverride(s) ? " · eigen punt" : "")));
+  var meta = document.createElement("div"); meta.className = "meta"; meta.appendChild(document.createTextNode(metaText));
   if (c && state.pos) {
     meta.insertBefore(arrowEl(s), meta.firstChild);
     var et = document.createElement("span"); et.className = "eta"; meta.appendChild(et);
@@ -1244,9 +1232,7 @@ function rowFor(s, metaText, withCoords) {
   pill.textContent = isDone ? "gespeeld" : "wacht";
   var btns = document.createElement("div"); btns.className = "btns";
   btns.appendChild(mkBtn("Vertel", function () { play(s, "Handmatig"); }));
-  btns.appendChild(mkBtn("Zet hier", function () { setHere(s); }));
   if (c) btns.appendChild(mkBtn("Simuleer aankomst", function () { simulate(s); }));
-  if (hasOverride(s)) btns.appendChild(mkBtn("Wis eigen punt", function () { delete state.overrides[s.routeId][s.id]; saveOverrides(); render(); }));
   li.setAttribute("data-uid", s.uid);
   li.appendChild(left); li.appendChild(pill); li.appendChild(btns);
   if (isOpen) {
@@ -1298,30 +1284,9 @@ function render() {
   }
   var nc = $("noCoord"); nc.innerHTML = "";
   ALL.filter(function (s) { return !coordsOf(s); }).forEach(function (s) { nc.appendChild(rowFor(s, s.routeName)); });
-  exportPoints();
   updateArrows();
 }
 function mkBtn(label, fn) { var b = document.createElement("button"); b.className = "small"; b.type = "button"; b.textContent = label; b.addEventListener("click", fn); return b; }
-
-/* ---------- Eigen punten ---------- */
-function loadOverrides() { try { var s = localStorage.getItem("treingids.overrides"); if (s) state.overrides = JSON.parse(s) || {}; } catch (e) {} }
-function saveOverrides() { try { localStorage.setItem("treingids.overrides", JSON.stringify(state.overrides)); } catch (e) {} }
-function setHere(s) {
-  if (!state.pos) { log("Nog geen GPS-meting. Start de gids en wacht tot de GPS een positie geeft."); return; }
-  if (!state.overrides[s.routeId]) state.overrides[s.routeId] = {};
-  state.overrides[s.routeId][s.id] = { lat: +state.pos.lat.toFixed(6), lon: +state.pos.lon.toFixed(6) };
-  saveOverrides();
-  log("Punt opgeslagen voor " + s.name + " (nauwkeurigheid " + Math.round(state.pos.accuracy || 0) + " m)");
-  render();
-}
-function exportPoints() {
-  var out = {};
-  Object.keys(state.overrides).forEach(function (rid) {
-    var m = state.overrides[rid]; if (!m) return;
-    Object.keys(m).forEach(function (sid) { (out[rid] = out[rid] || {})[sid] = m[sid]; });
-  });
-  $("exportBox").value = Object.keys(out).length ? JSON.stringify(out, null, 1) : "Nog geen eigen punten.";
-}
 
 /* ---------- GPS ---------- */
 function onPosition(p) {
@@ -1401,7 +1366,7 @@ $("rate").addEventListener("input", function () { $("rateVal").textContent = fmt
 
 if (window.isSecureContext === false) $("httpsWarn").hidden = false;
 fillLegend();
-loadOverrides();
+try { localStorage.removeItem("treingids.overrides"); } catch (e) {}
 try { var km = parseInt(localStorage.getItem("treingids.km"), 10); if (km) { state.maxKm = km; $("kmSel").value = String(km); if ($("kmSel").value !== String(km)) { state.maxKm = 25; $("kmSel").value = "25"; } } } catch (e) {}
 applyTheme();
 render();
@@ -1433,7 +1398,7 @@ updateAppRow();
 
 
 /* ---------- Versie en updates ---------- */
-var APP_VERSION = "2026-12-19 23:42";
+var APP_VERSION = "2026-12-19 23:46";
 function fetchServerVersion() {
   if (typeof fetch !== "function") return Promise.reject(new Error("geen fetch"));
   return fetch("index.html?_=" + Date.now(), { cache: "no-store" }).then(function (r) {
