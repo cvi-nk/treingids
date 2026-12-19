@@ -178,6 +178,7 @@ var ROUTES = {
     name: "Test Westzaan (molens en oude gebouwen)",
     mode: "vrij",
     noReverse: true,
+    theme: "nl",
     radius: 80,
     sights: [
       { id: "schoolmeester", name: "Papiermolen De Schoolmeester", lat: 52.468611, lon: 4.788611,
@@ -196,6 +197,173 @@ var ROUTES = {
         text: "Allanstraat 382 is gebouwd in 1744, nadat het huis dat hier stond in 1741 afbrandde. Let op de ingang met pilasters en het gebogen hoekraam uit 1814. Burgemeester J.J. Allan woonde hier vanaf 1898." },
       { id: "avis", name: "Avis Colourworks, Allanstraat 266", lat: null, lon: null,
         text: "Avis Colourworks aan de Allanstraat 266 was een verffabriek uit 1916, gebouwd op de plek van een verfmolen. Let op de rijen zaagtanddaken en de reliëfletters van cement." }
+    ]
+  },
+  koog_basel: {
+    "name": "Koog aan de Zaan – Basel (Amsterdam, Köln, Frankfurt, Mannheim)",
+    "mode": "route",
+    "radius": 400,
+    "theme": "nl",
+    "sights": [
+      {
+        "id": "koog",
+        "name": "Koog aan de Zaan",
+        "lat": 52.467,
+        "lon": 4.8,
+        "text": "Koog aan de Zaan is een plaats in Noord-Holland, onderdeel van de gemeente Zaanstad, zo'n 11 kilometer ten noordwesten van Amsterdam. De plaats ontstond in de zestiende eeuw aan de westoever van de Zaan. Het station opende in 1867. Tot 1974 was Koog een zelfstandige gemeente.",
+        "r": 1500
+      },
+      {
+        "id": "amsterdam",
+        "name": "Amsterdam Centraal",
+        "lat": 52.37833,
+        "lon": 4.9,
+        "text": "Amsterdam Centraal opende op 15 oktober 1889, naar een ontwerp van Pierre Cuypers. Het station staat op drie kunstmatige eilanden in het IJ, gedragen door 8687 houten palen. Het gebouw is in neogotische en neorenaissancestijl, met een gietijzeren perronkap van ongeveer 40 meter. In 2018 reisden er zo'n 192.000 mensen per dag.",
+        "r": 1000
+      },
+      {
+        "id": "utrecht",
+        "name": "Utrecht",
+        "lat": 52.09083,
+        "lon": 5.12167,
+        "text": "De Domtoren in Utrecht is 112 meter hoog en de hoogste kerktoren van Nederland. Hij hoorde oorspronkelijk bij de Sint-Maartenskathedraal. Utrecht Centraal is het grootste station van het land. De Universiteit Utrecht werd opgericht in 1636. Langs de oude grachten liggen werven met kelders onder straatniveau.",
+        "r": 2000
+      },
+      {
+        "id": "arnhem",
+        "name": "Arnhem",
+        "lat": 51.983,
+        "lon": 5.917,
+        "text": "Arnhem ligt aan weerszijden van de Nederrijn, een tak van de Rijn. In september 1944 probeerden Britse parachutisten tijdens Operatie Market Garden de brug te houden. De herbouwde brug is later vernoemd naar hun commandant John Frost. De stad ligt aan de rand van de Veluwe, het grootste bosgebied van Nederland. Vlakbij ligt het Nederlands Openluchtmuseum, en in de stad het Sonsbeekpark.",
+        "r": 2500
+      },
+      {
+        "id": "emmerich",
+        "name": "Emmerich en de Rijnbrug",
+        "lat": 51.835,
+        "lon": 6.24528,
+        "text": "Emmerich is de laatste Duitse stad aan de Rijn voordat de rivier Nederland binnenstroomt. De Rijnbrug is 1228 meter lang en opende in 1965. Het is de langste hangbrug van Duitsland. Hij verbindt Emmerich met Kleef aan de andere oever.",
+        "r": 2500
+      },
+      {
+        "id": "duisburg",
+        "name": "Duisburg",
+        "lat": 51.43472,
+        "lon": 6.7625,
+        "text": "Duisburg ligt waar de Ruhr in de Rijn uitkomt. De haven is de grootste binnenhaven van Europa. De stad is een centrum voor staal, chemie en logistiek. In het Landschaftspark Duisburg-Nord is een oud industrieterrein ingericht als cultureel oriëntatiepunt.",
+        "r": 2500
+      },
+      {
+        "id": "dusseldorf",
+        "name": "Düsseldorf",
+        "lat": 51.2256,
+        "lon": 6.7767,
+        "text": "Düsseldorf ligt vooral aan de rechteroever van de Rijn en is de hoofdstad van Noordrijn-Westfalen. De Rijntoren, het bekendste gebouw, werd in 1982 opgeleverd met 234 meter en in 2004 verhoogd tot 240,5 meter. In de oude binnenstad zijn meer dan 250 kroegen, waar veel Altbier in kleine glazen wordt geschonken. Op de Königsallee, de Kö, zitten dure winkels.",
+        "r": 2500
+      },
+      {
+        "id": "koelndom",
+        "name": "Dom van Keulen",
+        "lat": 50.94139,
+        "lon": 6.95833,
+        "text": "De bouw van de Dom van Keulen begon in 1248 en was klaar in 1880, zo'n 632 jaar later. De torens zijn ongeveer 157 meter hoog. Vanaf 1880 was hij het hoogste gebouw ter wereld, totdat het Washington Monument werd voltooid. In 1996 kwam hij op de Werelderfgoedlijst. Het beroemdste kunstwerk is de Drie-Koningenschrijn, een vergulde schrijn die de resten van de drie wijzen zou bevatten.",
+        "r": 1000
+      },
+      {
+        "id": "hohenzollern",
+        "name": "Hohenzollernbrug",
+        "lat": 50.94139,
+        "lon": 6.96556,
+        "text": "De Hohenzollernbrug is een spoorbrug over de Rijn in Keulen, ook voor voetgangers. Hij werd op 22 mei 1911 geopend door keizer Wilhelm de Tweede en is 409 meter lang. Op 6 maart 1945 bliezen Duitse genietroepen hem op. Na de oorlog werd hij herbouwd, klaar in 1959.",
+        "r": 500
+      },
+      {
+        "id": "hsl",
+        "name": "Hogesnelheidslijn Keulen – Rijn-Main",
+        "lat": null,
+        "lon": null,
+        "text": "Tussen Keulen en het Rijn-Maingebied rijdt de trein over een hogesnelheidslijn van 180 kilometer. Die opende eind juli 2002, nadat de bouw in 1995 begon. Het grootste deel is geschikt voor 300 kilometer per uur. De steilste hellingen zijn 4 procent."
+      },
+      {
+        "id": "montabaur",
+        "name": "Montabaur",
+        "lat": 50.4375,
+        "lon": 7.82583,
+        "text": "Montabaur ligt in het Westerwald, zo'n 20 kilometer ten noordoosten van Koblenz. Het kasteel kwam in 1018 onder de aartsbisschop van Trier en kreeg rond 1700 zijn huidige vorm. Het staat op de Schlossberg, 321 meter boven zeeniveau, en is nu een conferentiehotel. De stad heeft een ICE-station aan de hogesnelheidslijn.",
+        "r": 2000
+      },
+      {
+        "id": "limburg",
+        "name": "Limburg an der Lahn",
+        "lat": 50.383,
+        "lon": 8.067,
+        "text": "Limburg ligt aan de Lahn, tussen de Taunus en het Westerwald. De Sint-Joriskathedraal, de Georgsdom, werd in 1235 ingewijd. De oude binnenstad heeft veel vakwerkhuizen, vooral uit de zeventiende en achttiende eeuw. Limburg Süd is volgens Wikipedia het enige Duitse station waar uitsluitend ICE-treinen stoppen.",
+        "r": 2500
+      },
+      {
+        "id": "ffmflug",
+        "name": "Frankfurt Flughafen",
+        "lat": 50.05278,
+        "lon": 8.57,
+        "text": "Het langeafstandsstation van Frankfurt Flughafen opende in 1999, de eerste reguliere trein reed op 30 mei 1999. Het ligt ongeveer 200 meter van Terminal 1, met vier sporen aan twee eilandperrons. Het luchthaven zelf is de drukste van Duitsland, en ligt zo'n 12 kilometer ten zuidwesten van het centrum van Frankfurt.",
+        "r": 1500
+      },
+      {
+        "id": "riedbahn",
+        "name": "Riedbahn",
+        "lat": 49.7703,
+        "lon": 8.518,
+        "text": "Tussen Frankfurt en Mannheim rijdt de trein over de Riedbahn. Dat is de huidige route van die spoorlijn. De oorspronkelijke Riedbahn liep van Darmstadt naar Worms.",
+        "r": 5000
+      },
+      {
+        "id": "mannheim",
+        "name": "Mannheim",
+        "lat": 49.48778,
+        "lon": 8.46611,
+        "text": "Mannheim ligt waar de Boven-Rijn en de Neckar samenkomen. De binnenstad is aangelegd als een raster, waardoor de stad Quadratestadt heet, de vierkantenstad. De meeste blokken hebben geen straatnaam maar een letter en cijfer. Karl Drais bouwde hier in 1817 zijn tweewieler, door Wikipedia de eerste fiets genoemd. Op 24 januari 1607 kreeg Mannheim stadsrechten.",
+        "r": 2000
+      },
+      {
+        "id": "karlsruhe",
+        "name": "Karlsruhe",
+        "lat": 49.0092097,
+        "lon": 8.4039514,
+        "text": "Karlsruhe is gesticht op 17 juni 1715 door markgraaf Karel Willem. Rond het paleis liggen ongeveer 32 straten als een waaier, vandaar de bijnaam waaierstad. Het Duitse Constitutionele Hof zetelt hier. Het Karlsruher Institut für Technologie is de oudste technische universiteit van Duitsland, opgericht in 1825.",
+        "r": 3000
+      },
+      {
+        "id": "offenburg",
+        "name": "Offenburg",
+        "lat": 48.467,
+        "lon": 7.933,
+        "text": "Offenburg ligt aan de voet van het Zwarte Woud, bij de monding van het Kinzigdal. De Kinzig stroomt bij Kehl in de Rijn. Het station is een knooppunt van de Rheintalbahn tussen Karlsruhe en Basel en de Schwarzwaldbahn.",
+        "r": 2500
+      },
+      {
+        "id": "zwartewoud",
+        "name": "Zwarte Woud",
+        "lat": 47.87861,
+        "lon": 8.01111,
+        "text": "Het Zwarte Woud is een groot bergachtig bosgebied in het zuidwesten van Duitsland. De hoogste top is de Feldberg met 1493 meter. Het gebied is bekend om zijn koekoeksklokken. Aan de west- en zuidkant ligt het Rijndal, waar de trein doorheen rijdt.",
+        "r": 24000
+      },
+      {
+        "id": "freiburg",
+        "name": "Freiburg",
+        "lat": 47.995,
+        "lon": 7.85,
+        "text": "Freiburg ligt aan de zuidwestelijke voet van het Zwarte Woud, en de stadsgrens reikt tot de top van de Schauinsland, 1284 meter. De stad werd in 1120 gesticht door Koenraad en hertog Berthold de Derde van Zähringen als vrije markt. De universiteit stamt uit 1457.",
+        "r": 2500
+      },
+      {
+        "id": "basel",
+        "name": "Basel",
+        "lat": 47.55806,
+        "lon": 7.58778,
+        "text": "Basel ligt aan de Rijn, bij het punt waar Zwitserland, Frankrijk en Duitsland samenkomen. De kunstcollectie van het Kunstmuseum gaat terug tot 1661.",
+        "r": 1500
+      }
     ]
   },
   basel_interlaken: {
@@ -734,7 +902,7 @@ function applyTheme() {
   var m = $("themeSel").value;
   if (m !== "auto") return setTheme(m);
   if (state.country) return setTheme(state.country);
-  setTheme(state.routeId === "westzaan" ? "nl" : "ch");
+  setTheme(route().theme || "ch");
 }
 
 /* ---------- Soorten sights en hun pictogrammen ---------- */
@@ -749,6 +917,7 @@ var CLASSES = {
   nature:   { label: "Natuur",             path: "M12 21v-4 M12 3l5 8h-3l4 6H6l4-6H7z" }
 };
 var CLS = {
+  koog:"rail", amsterdam:"building", utrecht:"town", arnhem:"town", emmerich:"bridge", duisburg:"town", dusseldorf:"town", koelndom:"building", hohenzollern:"bridge", hsl:"rail", montabaur:"building", limburg:"building", ffmflug:"building", riedbahn:"rail", mannheim:"town", karlsruhe:"town", offenburg:"town", zwartewoud:"mountain", freiburg:"town",
   schoolmeester:"building", grotekerk:"building", prinsenhof:"building", jongedirk:"building", westzanersluis:"water", watertoren:"building", allan382:"building", avis:"building",
   basel:"town", olten:"town", bern:"town", thun:"building", meerthun:"water", spiez:"building", niesen:"mountain", interlaken:"town",
   meerbrienz:"water", brienz:"town", meiringen:"town", brunig:"mountain", lungern:"water", sarnen:"town", pilatus:"mountain", luzern:"town",
