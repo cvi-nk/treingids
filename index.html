@@ -101,11 +101,9 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 
 <section>
   <div class="row">
-    <div style="flex:1 1 100%"><label for="routeSel">Route</label><select id="routeSel"></select></div>
-    <div style="flex:1 1 100%"><label for="modeSel">Activering</label>
-      <select id="modeSel"><option value="vrij">Vrij (alles in de buurt)</option><option value="route">Volgorde (volgende vier)</option></select></div>
+    <div style="flex:1 1 100%"><label for="kmSel">Toon sights tot</label>
+      <select id="kmSel"><option value="5">5 km</option><option value="10">10 km</option><option value="25" selected>25 km</option><option value="50">50 km</option><option value="100">100 km</option><option value="300">300 km</option></select></div>
   </div>
-  <label id="revWrap" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="revChk" type="checkbox"> Omgekeerde richting (terugreis)</label>
   <p id="routeNote" class="muted" style="margin:8px 0 0"></p>
 </section>
 
@@ -124,14 +122,20 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
   <div class="row">
     <button id="againBtn" class="small">Opnieuw voorlezen</button>
     <button id="silenceBtn" class="small">Stil</button>
-    <button id="nextBtn" class="small">Speel volgende</button>
+    <button id="nextBtn" class="small">Speel dichtstbijzijnde</button>
   </div>
 </section>
 
 <section>
-  <h2>Sights</h2>
+  <h2>In de buurt <span id="countTxt" class="muted" style="font-weight:400;font-size:.85rem"></span></h2>
   <ul id="list"></ul>
 </section>
+
+<details>
+  <summary>Sights zonder positie</summary>
+  <p class="muted">Deze hebben nog geen coördinaat. Speel ze zelf af, of sta erbij en druk op "Zet hier".</p>
+  <ul id="noCoord"></ul>
+</details>
 
 <details>
   <summary>Instellingen en test</summary>
@@ -147,6 +151,7 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
     <div class="row">
       <button id="testBtn" class="small">Test spraak</button>
       <button id="resetBtn" class="small">Alles opnieuw laten afgaan</button>
+      <button id="allBtn" class="small">Toon alles zonder GPS</button>
     </div>
   </div>
 </details>
@@ -902,7 +907,7 @@ function applyTheme() {
   var m = $("themeSel").value;
   if (m !== "auto") return setTheme(m);
   if (state.country) return setTheme(state.country);
-  setTheme(route().theme || "ch");
+  setTheme("nl");
 }
 
 /* ---------- Soorten sights en hun pictogrammen ---------- */
@@ -945,28 +950,38 @@ function fillLegend() {
 
 /* ---------- Toestand ---------- */
 var state = {
-  routeId: "westzaan",
-  mode: "vrij",
-  played: {},            // routeId(+":r" omgekeerd) -> {sightId:true}
-  rev: {},               // routeId -> true als omgekeerd
+  played: {},            // uid -> true
   overrides: {},         // routeId -> {sightId:{lat,lon}}
   pos: null,             // laatste GPS-meting
   country: null,         // nl / de / ch volgens GPS
   watchId: null,
   wake: null,
-  current: null          // laatst gespeelde sight
+  current: null,
+  maxKm: 25,
+  showAll: false
 };
 
+// Alle sights van alle routes in één lijst, dubbelen (zelfde naam en plek) eruit.
+var ALL = [];
+(function buildAll() {
+  var seen = {};
+  Object.keys(ROUTES).forEach(function (rid) {
+    var r = ROUTES[rid];
+    r.sights.forEach(function (s) {
+      var key = s.name + "|" + (s.lat === null ? "x" : s.lat.toFixed(3) + s.lon.toFixed(3));
+      if (seen[key]) return;
+      seen[key] = true;
+      ALL.push({ uid: rid + ":" + s.id, id: s.id, routeId: rid, routeName: r.name, name: s.name, text: s.text, cls: s.cls, lat: s.lat, lon: s.lon, rad: s.r || r.radius });
+    });
+  });
+})();
 
-function route() { return ROUTES[state.routeId]; }
-function pkey() { return state.routeId + (state.rev[state.routeId] ? ":r" : ""); }
-function playedSet() { var k = pkey(); if (!state.played[k]) state.played[k] = {}; return state.played[k]; }
-function sightsOf() { var l = route().sights; return state.rev[state.routeId] ? l.slice().reverse() : l; }
+function playedSet() { return state.played; }
 function scale() { return parseFloat($("scale").value) || 1; }
 function fmt1(n) { return String(n.toFixed(1)).replace(".", ","); }
 
 function coordsOf(s) {
-  var o = state.overrides[state.routeId] && state.overrides[state.routeId][s.id];
+  var o = state.overrides[s.routeId] && state.overrides[s.routeId][s.id];
   if (o) return o;
   if (typeof s.lat === "number" && typeof s.lon === "number") return { lat: s.lat, lon: s.lon };
   return null;
@@ -979,19 +994,39 @@ function dist(lat1, lon1, lat2, lon2) {
   var x = Math.pow(Math.sin(dLa / 2), 2) + Math.cos(lat1 * t) * Math.cos(lat2 * t) * Math.pow(Math.sin(dLo / 2), 2);
   return 2 * R * Math.asin(Math.sqrt(x));
 }
+function bearing(lat1, lon1, lat2, lon2) {
+  var t = Math.PI / 180, y = Math.sin((lon2 - lon1) * t) * Math.cos(lat2 * t);
+  var x = Math.cos(lat1 * t) * Math.sin(lat2 * t) - Math.sin(lat1 * t) * Math.cos(lat2 * t) * Math.cos((lon2 - lon1) * t);
+  return (Math.atan2(y, x) / t + 360) % 360;
+}
+function compass(deg) { return ["N", "NO", "O", "ZO", "Z", "ZW", "W", "NW"][Math.round(deg / 45) % 8]; }
+function fmtDist(m) {
+  if (m < 1000) return Math.round(m / 10) * 10 + " m";
+  if (m < 10000) return String((m / 1000).toFixed(1)).replace(".", ",") + " km";
+  return Math.round(m / 1000) + " km";
+}
 
-// Geeft de sight die nu afgaat, of null. In routemodus tellen alleen de eerste vier nog niet gespeelde sights met coördinaat.
-function pickTrigger(list, played, pos, mode, sc) {
-  var cands = list.filter(function (s) { return !played[s.id] && coordsOf(s); });
-  if (mode === "route") cands = cands.slice(0, 4);
+// Geeft de sight die nu afgaat, of null: de dichtstbijzijnde nog niet gespeelde sight binnen zijn eigen activeringsafstand.
+function pickTrigger(list, played, pos, sc) {
   var best = null, bd = Infinity;
-  cands.forEach(function (s) {
-    var c = coordsOf(s);
+  list.forEach(function (s) {
+    if (played[s.uid]) return;
+    var c = coordsOf(s); if (!c) return;
     var d = dist(pos.lat, pos.lon, c.lat, c.lon);
-    var r = (s.r || route().radius) * sc;
-    if (d <= r && d < bd) { best = s; bd = d; }
+    if (d <= s.rad * sc && d < bd) { best = s; bd = d; }
   });
   return best;
+}
+// Sights binnen maxKm, dichtstbij eerst.
+function nearby(list, pos, maxKm) {
+  var out = [];
+  list.forEach(function (s) {
+    var c = coordsOf(s); if (!c) return;
+    var d = dist(pos.lat, pos.lon, c.lat, c.lon);
+    if (d <= maxKm * 1000) out.push({ s: s, d: d, dir: compass(bearing(pos.lat, pos.lon, c.lat, c.lon)) });
+  });
+  out.sort(function (a, b) { return a.d - b.d; });
+  return out;
 }
 
 /* ---------- Spraak ---------- */
@@ -1047,7 +1082,7 @@ function log(msg) {
 }
 
 function play(s, why) {
-  playedSet()[s.id] = true;
+  playedSet()[s.uid] = true;
   state.current = s;
   $("nowTitle").textContent = ""; $("nowTitle").appendChild(iconEl(s.cls)); $("nowTitle").appendChild(document.createTextNode(s.name));
   $("nowText").textContent = s.text;
@@ -1058,42 +1093,53 @@ function play(s, why) {
   render();
 }
 
+function hasOverride(s) { return !!(state.overrides[s.routeId] && state.overrides[s.routeId][s.id]); }
+
+function rowFor(s, metaText, withCoords) {
+  var c = coordsOf(s);
+  var li = document.createElement("li");
+  var isDone = !!playedSet()[s.uid];
+  li.className = "sight" + (isDone ? " done" : "");
+  var left = document.createElement("div");
+  var nm = document.createElement("div"); nm.className = "name";
+  nm.appendChild(iconEl(s.cls));
+  var nt = document.createElement("span"); nt.textContent = s.name; nm.appendChild(nt);
+  var meta = document.createElement("div"); meta.className = "meta"; meta.textContent = metaText + (hasOverride(s) ? " · eigen punt" : "");
+  left.appendChild(nm); left.appendChild(meta);
+  var pill = document.createElement("span");
+  pill.className = "pill" + (isDone ? " ok" : "");
+  pill.textContent = isDone ? "gespeeld" : "wacht";
+  var btns = document.createElement("div"); btns.className = "btns";
+  btns.appendChild(mkBtn("Speel", function () { play(s, "Handmatig"); }));
+  btns.appendChild(mkBtn("Zet hier", function () { setHere(s); }));
+  if (c) btns.appendChild(mkBtn("Simuleer aankomst", function () { simulate(s); }));
+  if (hasOverride(s)) btns.appendChild(mkBtn("Wis eigen punt", function () { delete state.overrides[s.routeId][s.id]; saveOverrides(); render(); }));
+  li.appendChild(left); li.appendChild(pill); li.appendChild(btns);
+  return li;
+}
+
 function render() {
-  var r = route();
-  var ul = $("list");
-  ul.innerHTML = "";
-  var withCoords = 0;
-  var SL = sightsOf();
-  SL.forEach(function (s, i) {
-    var c = coordsOf(s);
-    if (c) withCoords++;
-    var li = document.createElement("li");
-    var isDone = !!playedSet()[s.id];
-    li.className = "sight" + (isDone ? " done" : "");
-    var left = document.createElement("div");
-    var nm = document.createElement("div"); nm.className = "name";
-    nm.appendChild(iconEl(s.cls));
-    var nt = document.createElement("span"); nt.textContent = (i + 1) + ". " + s.name; nm.appendChild(nt);
-    var meta = document.createElement("div"); meta.className = "meta";
-    if (!c) meta.textContent = "Nog geen coördinaat";
-    else if (state.pos) meta.textContent = Math.round(dist(state.pos.lat, state.pos.lon, c.lat, c.lon)) + " m";
-    else meta.textContent = "Wacht op GPS";
-    if (c && state.overrides[state.routeId] && state.overrides[state.routeId][s.id]) meta.textContent += " · eigen punt";
-    left.appendChild(nm); left.appendChild(meta);
-    var pill = document.createElement("span");
-    pill.className = "pill" + (isDone ? " ok" : "");
-    pill.textContent = isDone ? (playedSet()[s.id] === "skip" ? "overgeslagen" : "gespeeld") : "wacht";
-    var btns = document.createElement("div"); btns.className = "btns";
-    btns.appendChild(mkBtn("Speel", function () { play(s, "Handmatig"); }));
-    btns.appendChild(mkBtn("Zet hier", function () { setHere(s); }));
-    if (c) btns.appendChild(mkBtn("Simuleer aankomst", function () { simulate(s); }));
-    if (state.overrides[state.routeId] && state.overrides[state.routeId][s.id]) btns.appendChild(mkBtn("Wis eigen punt", function () { delete state.overrides[state.routeId][s.id]; saveOverrides(); render(); }));
-    li.appendChild(left); li.appendChild(pill); li.appendChild(btns);
+  var ul = $("list"); ul.innerHTML = "";
+  var list;
+  if (state.pos) {
+    list = nearby(ALL, state.pos, state.maxKm);
+    list.forEach(function (n) { ul.appendChild(rowFor(n.s, fmtDist(n.d) + " · richting " + n.dir)); });
+    $("countTxt").textContent = "(" + list.length + " binnen " + state.maxKm + " km)";
+    $("routeNote").textContent = list.length ? "Gesorteerd van dichtbij naar ver. Wat binnen zijn eigen afstand komt, gaat vanzelf af."
+                                              : "Geen sights binnen " + state.maxKm + " km. Kies een grotere afstand.";
+  } else if (state.showAll) {
+    ALL.filter(function (s) { return coordsOf(s); }).sort(function (a, b) { return a.name.localeCompare(b.name, "nl"); })
+       .forEach(function (s) { ul.appendChild(rowFor(s, s.routeName)); });
+    $("countTxt").textContent = "(alles, zonder GPS)";
+    $("routeNote").textContent = "Zonder GPS staan alle sights op naam. Start de gids om op afstand te sorteren.";
+  } else {
+    var li = document.createElement("li"); li.className = "muted"; li.textContent = "Wacht op GPS. Druk op Start gids om sights in de buurt te zien.";
     ul.appendChild(li);
-  });
-  $("routeNote").textContent = withCoords === SL.length
-    ? "Alle " + SL.length + " sights hebben een coördinaat."
-    : withCoords + " van " + SL.length + " sights hebben een coördinaat. De rest speel je met \"Speel volgende\", of stel je in met \"Zet hier\".";
+    $("countTxt").textContent = "";
+    $("routeNote").textContent = "";
+  }
+  var nc = $("noCoord"); nc.innerHTML = "";
+  ALL.filter(function (s) { return !coordsOf(s); }).forEach(function (s) { nc.appendChild(rowFor(s, s.routeName)); });
   exportPoints();
 }
 function mkBtn(label, fn) { var b = document.createElement("button"); b.className = "small"; b.type = "button"; b.textContent = label; b.addEventListener("click", fn); return b; }
@@ -1103,8 +1149,8 @@ function loadOverrides() { try { var s = localStorage.getItem("treingids.overrid
 function saveOverrides() { try { localStorage.setItem("treingids.overrides", JSON.stringify(state.overrides)); } catch (e) {} }
 function setHere(s) {
   if (!state.pos) { log("Nog geen GPS-meting. Start de gids en wacht tot de GPS een positie geeft."); return; }
-  if (!state.overrides[state.routeId]) state.overrides[state.routeId] = {};
-  state.overrides[state.routeId][s.id] = { lat: +state.pos.lat.toFixed(6), lon: +state.pos.lon.toFixed(6) };
+  if (!state.overrides[s.routeId]) state.overrides[s.routeId] = {};
+  state.overrides[s.routeId][s.id] = { lat: +state.pos.lat.toFixed(6), lon: +state.pos.lon.toFixed(6) };
   saveOverrides();
   log("Punt opgeslagen voor " + s.name + " (nauwkeurigheid " + Math.round(state.pos.accuracy || 0) + " m)");
   render();
@@ -1128,15 +1174,8 @@ function onPosition(p) {
   var info = "Nauwkeurigheid " + acc + " m";
   if (typeof state.pos.speed === "number" && state.pos.speed >= 0) info += " · " + Math.round(state.pos.speed * 3.6) + " km/u";
   $("gpsInfo").textContent = info + (acc > 100 ? ". Zwak signaal: ga bij het raam zitten." : ".");
-  var hit = pickTrigger(sightsOf(), playedSet(), state.pos, state.mode, scale());
-  if (hit) {
-    if (state.mode === "route") {
-      // Wat voor deze sight lag en nog niet speelde, is gemist: overslaan, anders blokkeert het de rest.
-      var L = sightsOf(), P = playedSet();
-      for (var i = 0; i < L.length && L[i].id !== hit.id; i++) if (!P[L[i].id]) P[L[i].id] = "skip";
-    }
-    play(hit, "GPS");
-  }
+  var hit = pickTrigger(ALL, playedSet(), state.pos, scale());
+  if (hit) play(hit, "GPS");
   else render();
 }
 function onGpsError(e) {
@@ -1183,46 +1222,29 @@ function simulate(s) {
 }
 
 /* ---------- Knoppen ---------- */
-function fillRoutes() {
-  var sel = $("routeSel");
-  Object.keys(ROUTES).forEach(function (id) {
-    var o = document.createElement("option"); o.value = id; o.textContent = ROUTES[id].name; sel.appendChild(o);
-  });
-}
-function chooseRoute(id) {
-  state.routeId = id;
-  state.mode = ROUTES[id].mode;
-  $("modeSel").value = state.mode;
-  $("revWrap").hidden = !!ROUTES[id].noReverse;
-  $("revChk").checked = !!state.rev[id];
-  $("nowTitle").textContent = "Nog niets gespeeld";
-  $("nowText").textContent = "Hier verschijnt de tekst van de sight die je passeert.";
-  $("nowText").classList.add("muted");
-  applyTheme();
-  render();
-}
-$("routeSel").addEventListener("change", function (e) { chooseRoute(e.target.value); });
-$("modeSel").addEventListener("change", function (e) { state.mode = e.target.value; });
-$("revChk").addEventListener("change", function (e) { state.rev[state.routeId] = e.target.checked; state.current = null; render(); });
+$("kmSel").addEventListener("change", function (e) { state.maxKm = parseInt(e.target.value, 10) || 25; try { localStorage.setItem("treingids.km", String(state.maxKm)); } catch (x) {} render(); });
 $("themeSel").addEventListener("change", applyTheme);
 $("startBtn").addEventListener("click", start);
 $("stopBtn").addEventListener("click", stop);
 $("againBtn").addEventListener("click", function () { if (state.current) speak(state.current.text); });
 $("silenceBtn").addEventListener("click", silence);
 $("nextBtn").addEventListener("click", function () {
-  var next = sightsOf().filter(function (s) { return !playedSet()[s.id]; })[0];
-  if (next) play(next, "Volgende"); else log("Alles is al gespeeld.");
+  var pool = state.pos ? nearby(ALL, state.pos, 1e6).map(function (n) { return n.s; }) : ALL;
+  var next = pool.filter(function (s) { return !playedSet()[s.uid]; })[0];
+  if (next) play(next, "Dichtstbijzijnde"); else log("Alles is al gespeeld.");
 });
 $("testBtn").addEventListener("click", function () { speak("Dit is een test van de Nederlandse stem. De Schoolmeester is de enige overgebleven papierwindmolen ter wereld."); });
-$("resetBtn").addEventListener("click", function () { state.played[pkey()] = {}; log("Alles staat weer klaar"); render(); });
+$("resetBtn").addEventListener("click", function () { state.played = {}; log("Alles staat weer klaar"); render(); });
+$("allBtn").addEventListener("click", function () { state.showAll = !state.showAll; $("allBtn").textContent = state.showAll ? "Verberg lijst zonder GPS" : "Toon alles zonder GPS"; render(); });
 $("scale").addEventListener("input", function () { $("scaleVal").textContent = fmt1(scale()); });
 $("rate").addEventListener("input", function () { $("rateVal").textContent = fmt1(parseFloat($("rate").value)); });
 
 if (window.isSecureContext === false) $("httpsWarn").hidden = false;
-fillRoutes();
 fillLegend();
 loadOverrides();
-chooseRoute("westzaan");
+try { var km = parseInt(localStorage.getItem("treingids.km"), 10); if (km) { state.maxKm = km; $("kmSel").value = String(km); if ($("kmSel").value !== String(km)) { state.maxKm = 25; $("kmSel").value = "25"; } } } catch (e) {}
+applyTheme();
+render();
 
 /* ---------- App: installeren, volledig scherm, offline ---------- */
 var deferredInstall = null;
@@ -1250,7 +1272,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 updateAppRow();
 
 // Voor tests
-window.__tg = { countryOf: countryOf, dist: dist, pickTrigger: pickTrigger, state: state, ROUTES: ROUTES, onPosition: onPosition };
+window.__tg = { countryOf: countryOf, dist: dist, pickTrigger: pickTrigger, nearby: nearby, ALL: ALL, state: state, ROUTES: ROUTES, onPosition: onPosition };
 </script>
 </body>
 </html>
