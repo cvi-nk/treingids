@@ -1077,6 +1077,10 @@ function speak(text) {
     });
   } catch (e) { log("Spraak mislukt: " + e.message); }
 }
+// Stille utterance bij de Start-klik: ontgrendelt spraak in de browser zonder iets te laten horen.
+function unlockSpeech() {
+  try { var u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.lang = "nl-NL"; window.speechSynthesis.speak(u); } catch (e) {}
+}
 function silence() { try { window.speechSynthesis.cancel(); } catch (e) {} }
 
 /* ---------- Weergave ---------- */
@@ -1294,7 +1298,7 @@ function onGpsError(e) {
 }
 function start() {
   // Gebruikersgebaar: spraak ontgrendelen en GPS starten.
-  speak("Gids gestart.");
+  unlockSpeech();
   if (!navigator.geolocation) { $("gpsInfo").textContent = "Deze browser heeft geen GPS."; return; }
   if (state.watchId !== null) return;
   state.watchId = navigator.geolocation.watchPosition(onPosition, onGpsError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
