@@ -73,6 +73,12 @@ li .btns{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 li.done .name{color:var(--ok)}
 #log{font-size:.8rem;color:var(--muted);margin:0;padding-left:16px;list-style:disc}
 #log li{border:0;padding:0;display:list-item}
+.ico{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--btn);color:var(--head);flex:none}
+.ico svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+li .name{display:flex;align-items:center;gap:8px}
+h2 .ico{vertical-align:middle;margin-right:8px}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:10px}
+.legend div{display:flex;align-items:center;gap:8px}
 [hidden]{display:none!important}
 textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -143,6 +149,11 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
       <button id="resetBtn" class="small">Alles opnieuw laten afgaan</button>
     </div>
   </div>
+</details>
+
+<details>
+  <summary>Legenda van de pictogrammen</summary>
+  <div class="legend" id="legend"></div>
 </details>
 
 <details>
@@ -726,6 +737,43 @@ function applyTheme() {
   setTheme(state.routeId === "westzaan" ? "nl" : "ch");
 }
 
+/* ---------- Soorten sights en hun pictogrammen ---------- */
+var CLASSES = {
+  mountain: { label: "Berg of pas",        path: "M2 20 9 7l4 7 3-4 6 10Z M7.5 10 9 7l1.5 3" },
+  tunnel:   { label: "Tunnel",             path: "M3 21V12a9 9 0 0 1 18 0v9 M8 21v-8a4 4 0 0 1 8 0v8" },
+  bridge:   { label: "Brug of viaduct",    path: "M2 7h20 M5 7v13 M12 7v13 M19 7v13 M5 14a3.5 3.5 0 0 1 7 0 M12 14a3.5 3.5 0 0 1 7 0" },
+  building: { label: "Gebouw",             path: "M5 21V9 M19 21V9 M3.5 9.5 12 3l8.5 6.5 M3 21h18 M10 21v-6h4v6" },
+  water:    { label: "Water",              path: "M2 9c3-3 5 3 10 0s7 3 10 0 M2 15c3-3 5 3 10 0s7 3 10 0" },
+  town:     { label: "Stad of dorp",       path: "M3 21V11h6v10 M9 21V5h6v16 M15 21V13h6v8 M3 21h18" },
+  rail:     { label: "Spoorlijn en station", path: "M8 3 5 21 M16 3l3 18 M6.5 8h11 M5.8 13h12.4 M5.3 18h13.4" },
+  nature:   { label: "Natuur",             path: "M12 21v-4 M12 3l5 8h-3l4 6H6l4-6H7z" }
+};
+var CLS = {
+  schoolmeester:"building", grotekerk:"building", prinsenhof:"building", jongedirk:"building", westzanersluis:"water", watertoren:"building", allan382:"building", avis:"building",
+  basel:"town", olten:"town", bern:"town", thun:"building", meerthun:"water", spiez:"building", niesen:"mountain", interlaken:"town",
+  meerbrienz:"water", brienz:"town", meiringen:"town", brunig:"mountain", lungern:"water", sarnen:"town", pilatus:"mountain", luzern:"town",
+  zugermeer:"water", zurich:"town", zurichmeer:"water", walensee:"water", churfirsten:"mountain", sargans:"town", badragaz:"town", chur:"town",
+  solis:"bridge", schmitten:"bridge", landwasser:"bridge", filisur:"town", "filisur-bergun":"rail", "bergun-preda":"rail", preda:"rail", albulatunnel:"tunnel", samedan:"town",
+  morteratsch:"nature", ospizio:"mountain", lagobianco:"water", alpgruem:"mountain", palue:"tunnel", cavaglia:"rail", poschiavo:"town", poschiavomeer:"water", brusio:"bridge", tirano:"town",
+  reichenau:"water", ruinaulta:"nature", ilanz:"town", disentis:"building", oberalp:"mountain", andermatt:"town", realp:"town", furkatunnel:"tunnel", oberwald:"town", brig:"town",
+  visp:"town", randa:"town", tasch:"town", zermatt:"town", matterhorn:"mountain"
+};
+Object.keys(ROUTES).forEach(function (k) { ROUTES[k].sights.forEach(function (s) { s.cls = CLS[s.id] || "town"; }); });
+function iconEl(cls) {
+  var c = CLASSES[cls] || CLASSES.town;
+  var span = document.createElement("span"); span.className = "ico"; span.title = c.label;
+  span.setAttribute("role", "img"); span.setAttribute("aria-label", c.label);
+  span.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + c.path + '"/></svg>';
+  return span;
+}
+function fillLegend() {
+  var box = $("legend");
+  Object.keys(CLASSES).forEach(function (k) {
+    var d = document.createElement("div"); d.appendChild(iconEl(k));
+    var t = document.createElement("span"); t.textContent = CLASSES[k].label; d.appendChild(t); box.appendChild(d);
+  });
+}
+
 /* ---------- Toestand ---------- */
 var state = {
   routeId: "westzaan",
@@ -832,7 +880,7 @@ function log(msg) {
 function play(s, why) {
   playedSet()[s.id] = true;
   state.current = s;
-  $("nowTitle").textContent = s.name;
+  $("nowTitle").textContent = ""; $("nowTitle").appendChild(iconEl(s.cls)); $("nowTitle").appendChild(document.createTextNode(s.name));
   $("nowText").textContent = s.text;
   $("nowText").classList.remove("muted");
   var nw = $("now"); nw.classList.remove("pop"); void nw.offsetWidth; nw.classList.add("pop");
@@ -854,7 +902,9 @@ function render() {
     var isDone = !!playedSet()[s.id];
     li.className = "sight" + (isDone ? " done" : "");
     var left = document.createElement("div");
-    var nm = document.createElement("div"); nm.className = "name"; nm.textContent = (i + 1) + ". " + s.name;
+    var nm = document.createElement("div"); nm.className = "name";
+    nm.appendChild(iconEl(s.cls));
+    var nt = document.createElement("span"); nt.textContent = (i + 1) + ". " + s.name; nm.appendChild(nt);
     var meta = document.createElement("div"); meta.className = "meta";
     if (!c) meta.textContent = "Nog geen coördinaat";
     else if (state.pos) meta.textContent = Math.round(dist(state.pos.lat, state.pos.lon, c.lat, c.lon)) + " m";
@@ -1001,6 +1051,7 @@ $("rate").addEventListener("input", function () { $("rateVal").textContent = fmt
 
 if (window.isSecureContext === false) $("httpsWarn").hidden = false;
 fillRoutes();
+fillLegend();
 loadOverrides();
 chooseRoute("westzaan");
 
