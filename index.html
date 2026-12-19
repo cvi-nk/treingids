@@ -69,6 +69,8 @@ li.sight{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:11px 0
 li.sight:first-child{border-top:0}
 li .name{font-weight:700}
 li .meta{color:var(--muted);font-size:1.05rem;display:flex;flex-wrap:wrap;align-items:center}
+li .stext{grid-column:1/-1;background:#fff;border-radius:14px;padding:12px 14px;border:2px solid var(--accent)}
+li .stext p{margin:0 0 10px;font-size:1.1rem}
 li .btns{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 li.done .name{color:var(--ok)}
 #log{font-size:.8rem;color:var(--muted);margin:0;padding-left:16px;list-style:disc}
@@ -131,7 +133,7 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
   <div class="row">
     <button id="againBtn" class="small">Opnieuw voorlezen</button>
     <button id="silenceBtn" class="small">Stil</button>
-    <button id="nextBtn" class="small">Speel dichtstbijzijnde</button>
+    <button id="nextBtn" class="small">Vertel dichtstbijzijnde</button>
   </div>
 </section>
 
@@ -142,7 +144,7 @@ textarea{min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace}
 
 <details>
   <summary>Sights zonder positie</summary>
-  <p class="muted">Deze hebben nog geen coördinaat. Speel ze zelf af, of sta erbij en druk op "Zet hier".</p>
+  <p class="muted">Deze hebben nog geen coördinaat. Laat ze zelf vertellen, of sta erbij en druk op "Zet hier".</p>
   <ul id="noCoord"></ul>
 </details>
 
@@ -1117,10 +1119,13 @@ function log(msg) {
   while (ul.children.length > 8) ul.removeChild(ul.lastChild);
 }
 
-function play(s, why) {
+function play(s, why, where) {
   playedSet()[s.uid] = true;
   state.current = s;
+  // Waar de tekst opent: in de rij waar je op Vertel drukte, of (automatisch / dichtstbijzijnde) in de kaart bovenaan.
+  state.textWhere = where || (state.rowNext ? "row" : "top");
   $("nowTitle").textContent = ""; $("nowTitle").appendChild(iconEl(s.cls)); $("nowTitle").appendChild(document.createTextNode(s.name));
+  state.textOpen = true;
   $("nowText").textContent = s.text;
   $("nowText").classList.remove("muted");
   var nw = $("now"); nw.classList.remove("pop"); void nw.offsetWidth; nw.classList.add("pop");
@@ -1258,11 +1263,21 @@ function rowFor(s, metaText, withCoords) {
   pill.className = "pill" + (isDone ? " ok" : "");
   pill.textContent = isDone ? "gespeeld" : "wacht";
   var btns = document.createElement("div"); btns.className = "btns";
-  btns.appendChild(mkBtn("Speel", function () { play(s, "Handmatig"); }));
+  btns.appendChild(mkBtn("Vertel", function () { play(s, "Handmatig", "row"); }));
   btns.appendChild(mkBtn("Zet hier", function () { setHere(s); }));
   if (c) btns.appendChild(mkBtn("Simuleer aankomst", function () { simulate(s); }));
   if (hasOverride(s)) btns.appendChild(mkBtn("Wis eigen punt", function () { delete state.overrides[s.routeId][s.id]; saveOverrides(); render(); }));
+  li.setAttribute("data-uid", s.uid);
   li.appendChild(left); li.appendChild(pill); li.appendChild(btns);
+  if (state.current && state.current.uid === s.uid && state.textWhere === "row" && state.textOpen) {
+    var tb = document.createElement("div"); tb.className = "stext";
+    var tp = document.createElement("p"); tp.textContent = s.text; tb.appendChild(tp);
+    var tr = document.createElement("div"); tr.className = "row";
+    tr.appendChild(mkBtn("Opnieuw voorlezen", function () { speak(s.text); }));
+    tr.appendChild(mkBtn("Stil", silence));
+    tr.appendChild(mkBtn("Sluit", function () { silence(); state.textOpen = false; render(); }));
+    tb.appendChild(tr); li.appendChild(tb);
+  }
   return li;
 }
 
@@ -1289,6 +1304,8 @@ function render() {
   var nc = $("noCoord"); nc.innerHTML = "";
   ALL.filter(function (s) { return !coordsOf(s); }).forEach(function (s) { nc.appendChild(rowFor(s, s.routeName)); });
   exportPoints();
+  var inRow = !!(state.current && document.querySelector("li.sight[data-uid=\"" + state.current.uid + "\"] .stext"));
+  $("nowText").hidden = state.textWhere === "row" && (!state.textOpen || inRow);
   updateArrows();
 }
 function mkBtn(label, fn) { var b = document.createElement("button"); b.className = "small"; b.type = "button"; b.textContent = label; b.addEventListener("click", fn); return b; }
@@ -1368,7 +1385,8 @@ document.addEventListener("visibilitychange", function () { if (document.visibil
 
 function simulate(s) {
   var c = coordsOf(s);
-  onPosition({ coords: { latitude: c.lat, longitude: c.lon, accuracy: 5, speed: 0 } });
+  state.rowNext = true;
+  try { onPosition({ coords: { latitude: c.lat, longitude: c.lon, accuracy: 5, speed: 0 } }); } finally { state.rowNext = false; }
   log("Simulatie: aangekomen bij " + s.name);
 }
 
@@ -1424,7 +1442,7 @@ updateAppRow();
 
 
 /* ---------- Versie en updates ---------- */
-var APP_VERSION = "2026-12-19 23:30";
+var APP_VERSION = "2026-12-19 23:37";
 function fetchServerVersion() {
   if (typeof fetch !== "function") return Promise.reject(new Error("geen fetch"));
   return fetch("index.html?_=" + Date.now(), { cache: "no-store" }).then(function (r) {
